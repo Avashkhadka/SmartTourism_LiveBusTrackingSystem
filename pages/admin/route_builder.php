@@ -53,13 +53,20 @@ $requiredDoc = [
 
                 </div>
             </div>
-            <div>
+            <div class="grid md:grid-cols-2 sm:grid-cols-1 w-full gap-4">
                 <?php
                 Input([
                     'id' => 'route_name',
                     'label' => 'Route Name',
                     'placeholder' => 'Dakshinkali',
                     'dclass' => "w-full flex-col",
+                ]);
+
+                Select([
+                    "label" => "Operating Route",
+                    "id" => "operating_route",
+                    "option" => ["Select Route"],
+                    "dclass" => "flex-col w-full color-gray"
                 ]);
                 ?>
             </div>

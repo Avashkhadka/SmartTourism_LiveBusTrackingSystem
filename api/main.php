@@ -71,6 +71,14 @@ if ($_SERVER['REQUEST_METHOD'] === "GET") {
             getUsers($conn);
             break;
 
+        case "getProfile":
+            getProfile($conn);
+            break;
+
+        case "getSavedPlaces":
+            getSavedPlaces($conn);
+            break;
+
         default:
             echo json_encode([
                 "status" => 400,
@@ -79,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === "GET") {
             break;
     }
 } else if ($_SERVER['REQUEST_METHOD'] === "POST") {
-    $action = $_POST['action'];
+    $action = $_POST['action'] ?? '';
     switch ($action) {
         case "registerBus":
             handleBusRegistration($conn);
@@ -91,6 +99,14 @@ if ($_SERVER['REQUEST_METHOD'] === "GET") {
         
         case "updateBus":
             updateBus($conn);
+            break;
+
+        case "changePassword":
+            changePassword($conn);
+            break;
+
+        case "toggleSavedPlace":
+            toggleSavedPlace($conn);
             break;
         
         default:
