@@ -19,8 +19,16 @@ class RouteBuilder {
         this.estTravelElem = document.getElementById("estTravel")
         this.stopsListsElem = document.getElementById("stopsLists")
         this.routeBuilderControl = document.getElementById("route-builder-control");
+        this.operatingRouteElem = document.getElementById("operating_route");
+        this.routes = [];
+        this.mapReady = null;
 
         this.handleAction();
+    }
+
+    init() {
+        this.mapReady = this.loadMap();
+        this.fetchRoutes();
     }
 
     handleAction() {
@@ -28,18 +36,111 @@ class RouteBuilder {
             const button = e.target.closest("button");
             if (!button) return;
 
-            if (button.innerText === "Undo") {
+            const action = button.innerText.trim();
+            if (action === "Undo") {
                 this.undoPoint();
             }
 
-            if (button.innerText === "Clear") {
+            if (action === "Clear") {
                 this.clearPoints();
             }
 
-            if (button.innerText === "Save Route") {
+            if (action === "Save Route") {
                 this.saveRoute();
             }
-        })
+        });
+
+        if (this.operatingRouteElem) {
+            this.operatingRouteElem.addEventListener("change", (e) => {
+                this.plotSelectedRoute(e.target.value);
+            });
+        }
+    }
+
+    async fetchRoutes() {
+        if (!this.operatingRouteElem) return;
+
+        try {
+            const res = await fetch(`${BASEURL}api/main.php?action=getRoutes`, {
+                method: "GET",
+                headers: {
+                    Authorization: localStorage.getItem("jwtToken") || "",
+                },
+            });
+
+            const data = await res.json();
+            let optionHtml = `<option value="">Select Route</option>`;
+
+            if (data.status === 200) {
+                this.routes = Array.isArray(data.route) ? data.route : [];
+                this.routes.forEach((route) => {
+                    optionHtml += `
+                        <option value="${route.route_id}">
+                            ${route.route_name}
+                        </option>
+                    `;
+                });
+                this.operatingRouteElem.innerHTML = optionHtml;
+            } else if (data.status === 401) {
+                Toast("Unauthorized", "Error");
+            } else {
+                Toast(data.message || "Failed to load Routes", "Error");
+            }
+        } catch (err) {
+            console.error("Error loading routes:", err);
+            Toast("Failed to load Routes", "Error");
+        }
+    }
+
+    async plotSelectedRoute(routeId) {
+        await this.mapReady;
+        if (!this.map) return;
+
+        if (!routeId) {
+            this.clearPoints();
+            return;
+        }
+
+        const selectedRoute = this.routes.find(
+            (route) => String(route.route_id) === String(routeId)
+        );
+        if (!selectedRoute) return;
+
+        let stops = [];
+        try {
+            stops = typeof selectedRoute.route_stops === "string"
+                ? JSON.parse(selectedRoute.route_stops)
+                : selectedRoute.route_stops;
+        } catch (err) {
+            console.error("Failed to parse route stops:", err);
+            Toast("Invalid route stops data", "Error");
+            return;
+        }
+
+        if (!Array.isArray(stops) || stops.length === 0) {
+            this.clearPoints();
+            Toast("No stops found for this route", "Error");
+            return;
+        }
+
+        this.clearPoints();
+
+        stops.forEach((stop) => {
+            const lat = parseFloat(stop.lat);
+            const lng = parseFloat(stop.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+            this.mapStopPoints.push({ lat, lng });
+            this.addMarker(lat, lng, this.mapStopPoints.length);
+        });
+
+        this.updateRouteVisuals();
+
+        if (this.routeLine && this.mapStopPoints.length > 1) {
+            this.map.fitBounds(this.routeLine.getBounds(), { padding: [30, 30] });
+        } else if (this.mapStopPoints.length === 1) {
+            this.map.setView([this.mapStopPoints[0].lat, this.mapStopPoints[0].lng], 14);
+        }
     }
 
 
@@ -77,6 +178,7 @@ class RouteBuilder {
                 Toast("Route saved successfully", "Success");
                 this.clearPoints();
                 document.getElementById("route_name").value = "";
+                await this.fetchRoutes();
             } else {
                 Toast(result.message || "Failed to save route", "Error");
             }
@@ -87,9 +189,18 @@ class RouteBuilder {
     }
 
     async loadMap() {
-        try {
-            const { latitude, longitude } = await getUserLocation();
+        let latitude = 27.7172;
+        let longitude = 85.3240;
 
+        try {
+            const coords = await getUserLocation();
+            latitude = coords.latitude;
+            longitude = coords.longitude;
+        } catch (err) {
+            console.warn("Geolocation unavailable, using default coordinates:", err);
+        }
+
+        try {
             this.map = L.map("routeBuilderMap", {
                 zoomControl: false,
             }).setView([latitude, longitude], 13);
@@ -108,49 +219,52 @@ class RouteBuilder {
         }
     }
 
-    handleMapClick() {
-        const { lat, lng } = this.mapClickData.latlng;
-
-        this.mapStopPoints.push({ lat, lng });
-
+    addMarker(lat, lng, stopNumber) {
         const marker = L.marker([lat, lng], {
             icon: L.divIcon({
                 className: "route-marker",
-                html: /*html*/`<div class="w-8 h-8 rounded-full bg-white flex justify-center items-center"><div class="w-6 h-6 rounded-full font-bold bg-secondary flex justify-center items-center text-white">${this.mapStopPoints.length}</div></div>`,
+                html: /*html*/`<div class="w-8 h-8 rounded-full bg-white flex justify-center items-center"><div class="w-6 h-6 rounded-full font-bold bg-secondary flex justify-center items-center text-white">${stopNumber}</div></div>`,
                 iconSize: [30, 30],
                 iconAnchor: [15, 15]
             })
         }).addTo(this.map);
 
-
-
         this.markers.push(marker);
+    }
 
+    updateRouteVisuals() {
         if (this.routeLine) {
             this.map.removeLayer(this.routeLine);
+            this.routeLine = null;
         }
 
-        this.routeLine = L.polyline(
-            this.mapStopPoints.map(point => [point.lat, point.lng])
-        ).addTo(this.map);
-
         if (this.mapStopPoints.length > 1) {
-            const previous = this.mapStopPoints[this.mapStopPoints.length - 2];
-            const current = this.mapStopPoints[this.mapStopPoints.length - 1];
+            this.routeLine = L.polyline(
+                this.mapStopPoints.map(point => [point.lat, point.lng])
+            ).addTo(this.map);
+        }
 
+        this.totalDistance = 0;
+        for (let i = 1; i < this.mapStopPoints.length; i++) {
+            const previous = this.mapStopPoints[i - 1];
+            const current = this.mapStopPoints[i];
             this.totalDistance += calculateDistance(
                 previous.lat,
                 previous.lng,
                 current.lat,
                 current.lng
             );
-
         }
 
-        this.handleUpdatedPoints()
+        this.handleUpdatedPoints();
+    }
 
+    handleMapClick() {
+        const { lat, lng } = this.mapClickData.latlng;
 
-
+        this.mapStopPoints.push({ lat, lng });
+        this.addMarker(lat, lng, this.mapStopPoints.length);
+        this.updateRouteVisuals();
     }
 
 
@@ -193,18 +307,7 @@ class RouteBuilder {
             this.map.removeLayer(marker);
         }
 
-        if (this.routeLine) {
-            this.map.removeLayer(this.routeLine);
-            this.routeLine = null;
-        }
-
-        if (this.mapStopPoints.length > 1) {
-            this.routeLine = L.polyline(
-                this.mapStopPoints.map(point => [point.lat, point.lng])
-            ).addTo(this.map);
-        }
-        this.handleUpdatedPoints();
-        console.log(this.mapStopPoints);
+        this.updateRouteVisuals();
     }
 
     clearPoints() {
@@ -224,8 +327,6 @@ class RouteBuilder {
         this.totalDistanceElem.innerText = `0.00 km`;
         this.estTravelElem.innerText = `0 min`
         this.totalStopsElem.innerText = 0;
-
-        console.log(this.mapStopPoints);
     }
 }
 
@@ -234,5 +335,5 @@ export const LoadRouteBuild = () => {
     if (!container) return;
 
     const routeBuilder = new RouteBuilder();
-    routeBuilder.loadMap();
+    routeBuilder.init();
 };

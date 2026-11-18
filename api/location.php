@@ -22,6 +22,9 @@ switch ($reqPath) {
     case "getlocation":
         handleGetLocation($conn);
         break;
+    case "getlocationbyid":
+        handleGetLocationById($conn);
+        break;
     default:
         http_response_code(400);
         echo json_encode(["error" => "use valid api end point"]);
@@ -80,6 +83,64 @@ function handleGetLocation($conn)
         echo json_encode(["error" => "U dont have access to use the resource", "b" => $verifyUser]);
         return;
     }
+}
+
+function handleGetLocationById($conn)
+{
+    $verifyUser = checkLogin($GLOBALS['headers']['Authorization']);
+    if (!$verifyUser) {
+        http_response_code(401);
+        echo json_encode(["error" => "U dont have access to use the resource"]);
+        return;
+    }
+
+    $locationId = isset($_GET['location_id']) ? (int) $_GET['location_id'] : 0;
+    if ($locationId <= 0) {
+        http_response_code(400);
+        echo json_encode(["error" => "Valid location_id is required"]);
+        return;
+    }
+
+    $whereStatus = $verifyUser->role === "user" ? "AND l.status = 'approved'" : "";
+    $sql = "SELECT
+                l.*,
+                COALESCE(
+                    JSON_ARRAYAGG(li.image_path),
+                    JSON_ARRAY()
+                ) AS images
+            FROM location l
+            LEFT JOIN location_images li
+                ON l.location_id = li.location_id
+            WHERE l.location_id = ? $whereStatus
+            GROUP BY l.location_id
+            LIMIT 1";
+
+    $stmt = mysqli_prepare($conn, $sql);
+    if (!$stmt) {
+        http_response_code(500);
+        echo json_encode(["error" => "Failed to prepare query"]);
+        return;
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $locationId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $location = mysqli_fetch_assoc($res);
+    mysqli_stmt_close($stmt);
+
+    if (!$location) {
+        http_response_code(404);
+        echo json_encode(["error" => "Location not found"]);
+        return;
+    }
+
+    $decodedImages = json_decode($location['images'] ?? '[]', true);
+    $location['images'] = is_array($decodedImages)
+        ? array_values(array_filter($decodedImages))
+        : [];
+
+    http_response_code(200);
+    echo json_encode(["location" => $location]);
 }
 
 ?>

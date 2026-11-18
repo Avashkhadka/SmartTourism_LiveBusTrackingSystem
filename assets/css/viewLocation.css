@@ -79,6 +79,12 @@
                             align-items: center;
                             border-radius: 50%;
                             background-color: var(--bg-body);
+                            cursor: pointer;
+                            transition: transform 0.15s ease, background-color 0.15s ease;
+                        }
+                        div:hover {
+                            transform: scale(1.06);
+                            background-color: white;
                         }
                     }
                 }
@@ -98,6 +104,17 @@
                 width: 11rem;
                 border-radius: 15px;
                 object-fit: cover;
+                cursor: pointer;
+                opacity: 0.72;
+                border: 2px solid transparent;
+                transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+            }
+            img:hover {
+                opacity: 1;
+            }
+            img.active-thumb {
+                opacity: 1;
+                border-color: var(--color-secondary);
             }
         }
     }

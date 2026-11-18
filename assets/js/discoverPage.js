@@ -112,6 +112,8 @@ const fetchLocationData = async () => {
                     console.log("not that this")
                 }
 
+                const savedIds = await fetchSavedLocationIds();
+
                 const locationData = JSON.parse(localStorage.getItem("locationData"))
                 const locationArr = Array.isArray(locationData)
                     ? locationData
@@ -120,7 +122,8 @@ const fetchLocationData = async () => {
 
                 locationArr.forEach((location) => {
                     if (location.distance >= 30) return;
-                    html += Card(location)
+                    const isSaved = savedIds.has(String(location.location_id));
+                    html += Card(location, isSaved)
                 });
 
 
@@ -134,18 +137,46 @@ const fetchLocationData = async () => {
                 );
 
                 favButtons.forEach((button) => {
-                    button.addEventListener("click", (event) => {
-                        const article =
-                            event.currentTarget.closest("article");
+                    button.addEventListener("click", async (event) => {
+                        const targetBtn = event.currentTarget;
+                        const article = targetBtn.closest("article");
 
-                        if (!article) return;
+                        if (!article || targetBtn.dataset.loading === "true") return;
 
-                        const locationId =
-                            article.dataset.locationId;
+                        const locationId = article.dataset.locationId;
+                        targetBtn.dataset.loading = "true";
 
-                        event.currentTarget.classList.toggle("active");
+                        try {
+                            const formData = new FormData();
+                            formData.append("action", "toggleSavedPlace");
+                            formData.append("location_id", locationId);
 
-                        console.log("Favorite:", locationId);
+                            const res = await fetch(`${BASEURL}api/main.php`, {
+                                method: "POST",
+                                headers: {
+                                    Authorization: localStorage.getItem("jwtToken") || "",
+                                },
+                                body: formData,
+                            });
+
+                            if (res.status === 401) {
+                                Toast("Please login again to save places.", "Error");
+                                return;
+                            }
+
+                            const data = await res.json();
+                            if (data.status === 200) {
+                                targetBtn.classList.toggle("active", Boolean(data.saved));
+                                Toast(data.message, "Success");
+                            } else {
+                                Toast(data.message || "Failed to update saved place.", "Error");
+                            }
+                        } catch (err) {
+                            console.error("Failed to toggle saved place:", err);
+                            Toast("Something went wrong.", "Error");
+                        } finally {
+                            delete targetBtn.dataset.loading;
+                        }
                     });
                 });
 
@@ -185,5 +216,26 @@ const fetchLocationData = async () => {
         `;
 
         console.error(err);
+    }
+};
+
+const fetchSavedLocationIds = async () => {
+    try {
+        const res = await fetch(`${BASEURL}api/main.php?action=getSavedPlaces`, {
+            method: "GET",
+            headers: {
+                Authorization: localStorage.getItem("jwtToken") || "",
+            },
+        });
+
+        if (!res.ok) return new Set();
+        const data = await res.json();
+        if (data.status !== 200 || !Array.isArray(data.saved_places)) {
+            return new Set();
+        }
+        return new Set(data.saved_places.map((item) => String(item.location_id)));
+    } catch (err) {
+        console.error("Failed to fetch saved places:", err);
+        return new Set();
     }
 };

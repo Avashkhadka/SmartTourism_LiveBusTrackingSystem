@@ -12,6 +12,7 @@ if (!$conn) {
     createRouteTable($conn);
     createBusTable($conn);
     createLocationTable($conn);
+    createSavedPlaceTable($conn);
     // populateInitialLocationData($conn);
     // addLocationInformation($conn);
 }
@@ -207,9 +208,36 @@ function createLocationTable($conn)
     $res = mysqli_multi_query($conn, $sql);
 
     if ($res) {
+        while (mysqli_more_results($conn) && mysqli_next_result($conn)) {
+            $extraResult = mysqli_store_result($conn);
+            if ($extraResult) {
+                mysqli_free_result($extraResult);
+            }
+        }
         echo "<br>Location and its Image Table Created Successfully!!!";
     } else {
         echo "<br>Error: " . mysqli_error($conn);
+    }
+}
+
+function createSavedPlaceTable($conn)
+{
+    $sql = "CREATE TABLE IF NOT EXISTS saved_place(
+        saved_id INT AUTO_INCREMENT PRIMARY KEY,
+        location_id INT NOT NULL,
+        user_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+        UNIQUE KEY unique_saved_place (user_id, location_id),
+        FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+    )";
+
+    $res = mysqli_query($conn, $sql);
+    if ($res) {
+        echo "<br>Saved Place Table Created Successfully!!!";
+    } else {
+        echo "<br>Error Creating Saved Place Table: " . mysqli_error($conn);
     }
 }
 function populateInitialLocationData($conn)

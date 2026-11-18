@@ -1,8 +1,20 @@
-export function Card(location) {
-    let coverImage = JSON.parse(location.images)
+export function Card(location, isSaved = false) {
+    let coverImage = [];
+    try {
+        coverImage = Array.isArray(location.images)
+            ? location.images
+            : JSON.parse(location.images || "[]");
+    } catch {
+        coverImage = [];
+    }
+    coverImage = Array.isArray(coverImage) ? coverImage.filter(Boolean) : [];
+    const distanceLabel = typeof location.distance === "number"
+        ? `${location.distance.toFixed(2)} km`
+        : (location.city_region || "");
+
     return /*html*/ `<article class="w-full reveal card rounded-2xl overflow-hidden shadow-lg" data-location-id="${location.location_id}">
         <div class="relative">
-            ${location.images ? `
+            ${coverImage.length > 0 ? `
             <img src="../../${coverImage[0]}" loading="lazy" alt="${location.place_name}" class="w-full object-cover" style='height:230px'>
                 `: ''}
 
@@ -14,7 +26,7 @@ export function Card(location) {
                         </div>
 
                         <div
-                            class="bg-white p-2 text-lg font-bold rounded-full flex justify-center items-center fav-svg-container">
+                            class="bg-white p-2 text-lg font-bold rounded-full flex justify-center items-center fav-svg-container ${isSaved ? "active" : ""}">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
                                 xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:cc="http://creativecommons.org/ns#"
                                 xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -37,7 +49,7 @@ export function Card(location) {
                 </h3>
 
                 <h3 class="font-medium text-xs color-gray">
-                    ${location.distance.toFixed(2)} km
+                    ${distanceLabel}
                 </h3>
             </div>
 

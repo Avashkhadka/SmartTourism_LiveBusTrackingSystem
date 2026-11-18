@@ -22,22 +22,15 @@
                     <div class="location-image-overlay">
                         <div class="location-category-head"> LIVE . <span class="category-head">TEMPLES</span></div>
                         <div class="location-image-footer">
-                            <div><span>01</span> / <span>06</span></div>
+                            <div><span id="current-image-index">00</span> / <span id="total-image-count">00</span></div>
                             <div>
-                                <div> <i class="fa-solid fa-angle-left"></i> </div>
-                                <div> <i class="fa-solid fa-angle-right"></i> </div>
+                                <div id="prev-image-btn" class="cursor-pointer"> <i class="fa-solid fa-angle-left"></i> </div>
+                                <div id="next-image-btn" class="cursor-pointer"> <i class="fa-solid fa-angle-right"></i> </div>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="image-secondary-container">
-                    <img src="../../assets/images/signup-bg.jpg" alt="">
-                    <img src="../../assets/images/signup-bg.jpg" alt="">
-                    <img src="../../assets/images/signup-bg.jpg" alt="">
-                    <img src="../../assets/images/signup-bg.jpg" alt="">
-                    <img src="../../assets/images/signup-bg.jpg" alt="">
-                    <img src="../../assets/images/signup-bg.jpg" alt="">
-                </div>
+                <div class="image-secondary-container" id="secondary-images-container"></div>
             </div>
             <main class="mt-8 reveal ">
                 <div>
