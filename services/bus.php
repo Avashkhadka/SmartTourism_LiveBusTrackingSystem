@@ -153,7 +153,7 @@ function getRoutes($conn)
         exit;
     }
     $verifyUser = checkLogin($authHeader);
-    if (!$verifyUser->role == "driver") {
+    if (!$verifyUser || !in_array($verifyUser->role, ["driver", "admin"], true)) {
         respondJson(401, "You dont have permission to Access available routes");
     }
 

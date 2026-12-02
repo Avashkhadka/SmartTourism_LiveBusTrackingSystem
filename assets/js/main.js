@@ -15,6 +15,7 @@ import { LoadLoationApproval } from "./location-approval.js";
 import { HandleOtp } from "./otpPage.js";
 import { LoadRegisterBus } from "./register-bus.js";
 import { LoadRouteBuild } from "./route-build.js";
+import { LoadProfile } from "./profile.js";
 import { HandleViewLocation } from "./viewLocation.js";
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -33,6 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
     LoadBusBooking();
     LoadFunction();
     HandleOtp()
+    LoadProfile();
 
     LoadIntersectionObserver();
     HandleViewLocation();

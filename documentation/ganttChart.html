@@ -54,7 +54,7 @@
                 margin: 8px 0 28px;
             }
             .chart-shell {
-                max-width: 1047px;
+                max-width: 1319px;
                 margin: 0 auto;
                 background: #fffdf9;
                 border: 1px solid var(--grid-strong);
@@ -204,7 +204,7 @@
         <div class="title-wrap">
             <p class="eyebrow">Project Timeline</p>
             <h1>Smart Tourism Navigation and Bus Management System</h1>
-            <p class="subtitle">Gantt Chart &nbsp;·&nbsp; May 2026 &ndash; October 2026</p>
+            <p class="subtitle">Gantt Chart &nbsp;·&nbsp; May 2026 &ndash; December 2026</p>
         </div>
 
         <div class="chart-shell">
@@ -217,7 +217,7 @@
 
         <script>
             /* ---------- Configuration ---------- */
-            const months = ["May 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026"];
+            const months = ["May 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026","Nov 2026",,"Dec 2026"];
             const weeksPerMonth = 4;
             const totalWeeks = months.length * weeksPerMonth;
 
@@ -240,10 +240,9 @@
                 { name: "Authentication Module & Dashboard", start: 9, span: 4, color: colors.slate },
                 { name: "Passenger Module", start: 11, span: 4, color: colors.gold },
                 { name: "Driver's Dashboard", start: 14, span: 4, color: colors.plum },
-                { name: "Admin Module", start: 18, span: 4, color: colors.blue },
-                { name: "Testing & Bug Fixing", start: 9, span: 13, color: colors.rust },
-                { name: "Project Documentation", start: 4, span: 18, color: colors.green },
-                { name: "Final Review and Project Submission", start: 21, span: 1, color: colors.ink },
+                { name: "Admin Module", start: 18, span: 15, color: colors.blue },
+                { name: "Testing & Bug Fixing", start: 9, span: 24, color: colors.rust },
+                { name: "Project Documentation", start: 4, span: 29, color: colors.green },
             ];
 
             /* ---------- Build table ---------- */

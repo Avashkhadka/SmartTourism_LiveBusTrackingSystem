@@ -63,6 +63,7 @@ class BusBooking {
 
                 let distanceFromBus = calculateDistance(busData.lat, busData.lng, this.lat, this.lng);
                 const distance = Math.min(...distances);
+                console.log(distance)
 
                 return {
                     ...bus,
@@ -71,6 +72,7 @@ class BusBooking {
                 };
             })
             .filter((bus) => {  
+                console.log(bus)
                 // console.log(this.how_to_reach === "bus_walk")
 
                 // if (this.how_to_reach === "bus_walk") { return bus.distance < 0.1 && bus.distanceFromBus < 30 }
@@ -80,6 +82,7 @@ class BusBooking {
                 
                 return bus.distance < 0.5 && bus.distanceFromBus < 30  
             });
+        console.log(buses)
         this.populateBus(buses);
 
         return buses;

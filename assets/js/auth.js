@@ -138,6 +138,7 @@ const handleDrSignUp = async (drSignInForm, e) => {
             setTimeout(() => {
                 window.location.href = `${BASEURL}pages/global/otpPage.php?expires_on=${data.expiresOn}&request_id=${data.requestId}&email=${data.email}&for=user_verification`;
             }, 1000);
+            
             handleLoading(false);
             drSignInForm.reset();
         } else if (data.status == 409) {
