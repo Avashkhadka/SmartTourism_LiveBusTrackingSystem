@@ -26,8 +26,7 @@
                     <div class="flex justify-between items-center bg-secondary-light border-gray rounded-2xl p-4">
                         <div class="flex items-center gap-4">
                             <div id="profile-avatar"
-                                class="h-14 w-14 rounded-full bg-secondary text-white font-bold text-xl flex justify-center items-center shadow-sm">
-                                <?php echo strtoupper(substr($_SESSION['user_name'] ?? 'U', 0, 1)); ?>
+                                class="h-12 w-12 rounded-full bg-secondary text-white font-bold text-xl flex justify-center items-center shadow-sm">
                             </div>
                             <div class="flex flex-col gap-1">
                                 <h2 id="profile-header-name" class="text-xl font-bold text-black">

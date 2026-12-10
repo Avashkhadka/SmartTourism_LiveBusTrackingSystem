@@ -65,6 +65,34 @@
                 <div class=""></div>
             </div>
 
+            <div class="flex flex-col md:flex-row gap-6 w-full mt-4" id="driver-booking-sections">
+                <div class="flex-1 bg-white border-gray rounded-2xl p-6 flex flex-col gap-4 shadow-sm">
+                    <div class="flex justify-between items-center border-b-gray pb-3">
+                        <h2 class="text-xl font-semibold text-black">Ride Requests</h2>
+                        <span id="ride-requests-count"
+                            class="text-xs font-bold px-3 py-1 rounded-full bg-skin color-warm">0 Pending</span>
+                    </div>
+                    <div id="ride-requests-container" class="flex flex-col gap-3">
+                        <div class="p-8 text-center color-gray border-gray rounded-xl text-sm">
+                            Loading ride requests...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex-1 bg-white border-gray rounded-2xl p-6 flex flex-col gap-4 shadow-sm">
+                    <div class="flex justify-between items-center border-b-gray pb-3">
+                        <h2 class="text-xl font-semibold text-black">Next Stop</h2>
+                        <span id="next-stop-name"
+                            class="text-xs font-bold px-3 py-1 rounded-full bg-secondary-light color-secondary">No active stop</span>
+                    </div>
+                    <div id="next-stop-container" class="flex flex-col gap-4">
+                        <div class="p-8 text-center color-gray border-gray rounded-xl text-sm">
+                            No approved passengers yet.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- <div class="bg-ternary w-full text-black gap-2" id="submission-approval-container">
 
                 <!-- <div class='w-full p-16 text-black rounded-lg text-lg text-center border-gray'>

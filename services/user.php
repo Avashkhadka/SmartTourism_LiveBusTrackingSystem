@@ -232,3 +232,102 @@ function getSavedPlaces($conn)
         "saved_places" => $places
     ]);
 }
+
+function getLocationReviews($conn)
+{
+    getAuthenticatedUser($conn);
+    $locationId = isset($_GET['location_id']) ? (int) $_GET['location_id'] : 0;
+
+    if ($locationId <= 0) {
+        respondJson(400, "Valid location_id is required.");
+    }
+
+    $stmt = mysqli_prepare($conn, "
+        SELECT
+            rv.review_id,
+            rv.location_id,
+            rv.user_id,
+            rv.rating,
+            rv.comment,
+            rv.created_at,
+            u.name AS reviewer_name
+        FROM review rv
+        INNER JOIN users u ON rv.user_id = u.user_id
+        WHERE rv.location_id = ?
+        ORDER BY rv.created_at DESC, rv.review_id DESC
+    ");
+    if (!$stmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $locationId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $reviews = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+    mysqli_stmt_close($stmt);
+
+    $totalReviews = count($reviews);
+    $avgRating = 0;
+    if ($totalReviews > 0) {
+        $sum = array_sum(array_map(fn($r) => (int) $r['rating'], $reviews));
+        $avgRating = round($sum / $totalReviews, 1);
+    }
+
+    respondJson(200, "Reviews fetched successfully.", [
+        "reviews" => $reviews,
+        "average_rating" => $avgRating,
+        "total_reviews" => $totalReviews
+    ]);
+}
+
+function addLocationReview($conn)
+{
+    $verifyUser = getAuthenticatedUser($conn);
+    $userId = (int) $verifyUser->user_id;
+    $locationId = isset($_POST['location_id']) ? (int) $_POST['location_id'] : 0;
+    $rating = isset($_POST['rating']) ? (int) $_POST['rating'] : 0;
+    $comment = trim((string) ($_POST['comment'] ?? ''));
+
+    if ($locationId <= 0) {
+        respondJson(400, "Valid location_id is required.");
+    }
+    if ($rating < 1 || $rating > 5) {
+        respondJson(400, "Rating must be between 1 and 5.");
+    }
+    if ($comment === '') {
+        respondJson(400, "Please write a review comment.");
+    }
+
+    $locStmt = mysqli_prepare($conn, "SELECT location_id FROM location WHERE location_id = ? LIMIT 1");
+    mysqli_stmt_bind_param($locStmt, "i", $locationId);
+    mysqli_stmt_execute($locStmt);
+    $locRes = mysqli_stmt_get_result($locStmt);
+    $exists = mysqli_fetch_assoc($locRes);
+    mysqli_stmt_close($locStmt);
+
+    if (!$exists) {
+        respondJson(404, "Location not found.");
+    }
+
+    $stmt = mysqli_prepare($conn, "
+        INSERT INTO review (location_id, user_id, rating, comment)
+        VALUES (?, ?, ?, ?)
+    ");
+    if (!$stmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "iiis", $locationId, $userId, $rating, $comment);
+    if (mysqli_stmt_execute($stmt)) {
+        $reviewId = mysqli_insert_id($conn);
+        mysqli_stmt_close($stmt);
+        respondJson(200, "Review submitted successfully.", [
+            "review_id" => $reviewId
+        ]);
+    } else {
+        $err = mysqli_stmt_error($stmt);
+        mysqli_stmt_close($stmt);
+        respondJson(500, $err ?: "Failed to submit review.");
+    }
+}
+

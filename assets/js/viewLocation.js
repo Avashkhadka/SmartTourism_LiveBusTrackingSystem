@@ -147,6 +147,8 @@ export const HandleViewLocation = async () => {
         near_this_place.innerHTML = nearThisLocationArray
             .map((el) => Card(el))
             .join("");
+
+        initLocationReviews(thisLocation.location_id);
     } catch (err) {
         console.error(err);
     }
@@ -258,4 +260,166 @@ const initGallery = (images, placeName, coverImage) => {
     });
 
     showImage(0);
+};
+
+const escapeHtml = (value) => {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+};
+
+const initLocationReviews = (locationId) => {
+    const form = document.getElementById("location-review-form");
+    const starPicker = document.getElementById("review-star-picker");
+    const ratingInput = document.getElementById("review-rating-input");
+    const commentInput = document.getElementById("review-comment");
+
+    const updateStarColors = (selectedRating) => {
+        if (!starPicker) return;
+        starPicker.querySelectorAll(".review-star").forEach((star) => {
+            const val = Number(star.dataset.rating);
+            star.style.color = val <= selectedRating ? "#f59e0b" : "#d1d5db";
+        });
+    };
+
+    if (starPicker && ratingInput) {
+        updateStarColors(Number(ratingInput.value || 5));
+        starPicker.addEventListener("click", (e) => {
+            const star = e.target.closest(".review-star");
+            if (!star) return;
+            const rating = Number(star.dataset.rating);
+            ratingInput.value = String(rating);
+            updateStarColors(rating);
+        });
+    }
+
+    if (form) {
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const rating = Number(ratingInput?.value || 0);
+            const comment = (commentInput?.value || "").trim();
+
+            if (rating < 1 || rating > 5) {
+                Toast("Please select a rating between 1 and 5.", "Error");
+                return;
+            }
+            if (!comment) {
+                Toast("Please write a review comment.", "Error");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("action", "addLocationReview");
+            formData.append("location_id", locationId);
+            formData.append("rating", String(rating));
+            formData.append("comment", comment);
+
+            try {
+                const res = await fetch(`${BASEURL}api/main.php`, {
+                    method: "POST",
+                    headers: {
+                        Authorization: localStorage.getItem("jwtToken") || "",
+                    },
+                    body: formData,
+                });
+
+                const data = await res.json();
+                if (data.status === 200) {
+                    Toast(data.message || "Review submitted.", "Success");
+                    if (commentInput) commentInput.value = "";
+                    if (ratingInput) ratingInput.value = "5";
+                    updateStarColors(5);
+                    await fetchLocationReviews(locationId);
+                } else {
+                    Toast(data.message || "Failed to post review.", "Error");
+                }
+            } catch (err) {
+                console.error("Failed to post review:", err);
+                Toast("Something went wrong.", "Error");
+            }
+        });
+    }
+
+    fetchLocationReviews(locationId);
+};
+
+const fetchLocationReviews = async (locationId) => {
+    const listElem = document.getElementById("location-reviews-list");
+    const avgBadge = document.getElementById("reviews-avg-badge");
+    const ratingSummary = document.getElementById("location-rating-summary");
+    if (!listElem) return;
+
+    try {
+        const res = await fetch(
+            `${BASEURL}api/main.php?action=getLocationReviews&location_id=${encodeURIComponent(locationId)}`,
+            {
+                method: "GET",
+                headers: {
+                    Authorization: localStorage.getItem("jwtToken") || "",
+                },
+            }
+        );
+
+        const data = await res.json();
+        if (data.status !== 200) {
+            listElem.innerHTML = `<div class="p-6 text-center color-gray border-gray rounded-xl text-sm">Failed to load reviews.</div>`;
+            return;
+        }
+
+        const reviews = Array.isArray(data.reviews) ? data.reviews : [];
+        const avg = data.average_rating || 0;
+        const total = data.total_reviews || 0;
+
+        if (avgBadge) {
+            avgBadge.textContent = total > 0
+                ? `★ ${avg} (${total} ${total === 1 ? "review" : "reviews"})`
+                : "No reviews yet";
+        }
+        if (ratingSummary) {
+            ratingSummary.innerHTML = total > 0
+                ? `<i class="fa-solid fa-star" style="color: #f59e0b;"></i> ${avg} (${total})`
+                : `<i class="fa-solid fa-star" style="color: #f59e0b;"></i> No reviews yet`;
+        }
+
+        if (reviews.length === 0) {
+            listElem.innerHTML = `
+                <div class="p-6 text-center color-gray border-gray rounded-xl text-sm">
+                    No reviews yet. Be the first to review this place!
+                </div>
+            `;
+            return;
+        }
+
+        listElem.innerHTML = reviews.map((rv) => {
+            const ratingNum = Math.max(1, Math.min(5, Number(rv.rating) || 0));
+            const starsHtml = Array.from({ length: 5 }, (_, idx) =>
+                `<i class="fa-solid fa-star" style="color: ${idx < ratingNum ? "#f59e0b" : "#d1d5db"}; font-size: 12px;"></i>`
+            ).join("");
+            const dateStr = rv.created_at ? rv.created_at.split(" ")[0] : "";
+
+            return /*html*/`
+                <div class="border-gray rounded-xl p-4 flex flex-col gap-2 bg-white">
+                    <div class="flex justify-between items-center gap-2">
+                        <div class="flex items-center gap-2">
+                            <div class="h-8 w-8 rounded-full bg-secondary text-white text-xs font-bold flex justify-center items-center">
+                                ${escapeHtml((rv.reviewer_name || "U").slice(0, 1).toUpperCase())}
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="font-semibold text-sm text-black">${escapeHtml(rv.reviewer_name)}</span>
+                                <span class="text-xs color-gray">${escapeHtml(dateStr)}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1">${starsHtml}</div>
+                    </div>
+                    <p class="text-sm color-gray">${escapeHtml(rv.comment)}</p>
+                </div>
+            `;
+        }).join("");
+    } catch (err) {
+        console.error("Failed to fetch location reviews:", err);
+        listElem.innerHTML = `<div class="p-6 text-center color-gray border-gray rounded-xl text-sm">Failed to load reviews.</div>`;
+    }
 };

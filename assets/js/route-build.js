@@ -55,6 +55,17 @@ class RouteBuilder {
                 this.plotSelectedRoute(e.target.value);
             });
         }
+
+        if (this.stopsListsElem) {
+            this.stopsListsElem.addEventListener("input", (e) => {
+                const input = e.target.closest(".stop-name-input");
+                if (!input) return;
+                const index = Number(input.dataset.index);
+                if (this.mapStopPoints[index]) {
+                    this.mapStopPoints[index].name = input.value;
+                }
+            });
+        }
     }
 
     async fetchRoutes() {
@@ -125,12 +136,16 @@ class RouteBuilder {
 
         this.clearPoints();
 
-        stops.forEach((stop) => {
+        stops.forEach((stop, index) => {
             const lat = parseFloat(stop.lat);
             const lng = parseFloat(stop.lng);
             if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-            this.mapStopPoints.push({ lat, lng });
+            this.mapStopPoints.push({
+                lat,
+                lng,
+                name: (stop.name || "").trim() || `Stop ${index + 1}`,
+            });
             this.addMarker(lat, lng, this.mapStopPoints.length);
         });
 
@@ -154,6 +169,11 @@ class RouteBuilder {
 
         if (this.mapStopPoints.length < 2) {
             Toast("Add at least 2 stops", "Error");
+            return;
+        }
+
+        if (this.mapStopPoints.some((stop) => !stop.name || !stop.name.trim())) {
+            Toast("Please enter a name for all stops", "Error");
             return;
         }
 
@@ -262,7 +282,7 @@ class RouteBuilder {
     handleMapClick() {
         const { lat, lng } = this.mapClickData.latlng;
 
-        this.mapStopPoints.push({ lat, lng });
+        this.mapStopPoints.push({ lat, lng, name: "" });
         this.addMarker(lat, lng, this.mapStopPoints.length);
         this.updateRouteVisuals();
     }
@@ -278,15 +298,37 @@ class RouteBuilder {
         let listPointHtml = "";
 
         this.mapStopPoints.forEach((el, i) => {
+            const safeName = String(el.name || "")
+                .replace(/&/g, "&amp;")
+                .replace(/"/g, "&quot;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
             listPointHtml += /*html*/`
-                
-                <div class="flex gap-4 items-center border-gray p-4 bg-white rounded-2xl ">
-                    <div
-                        class=" h-6 w-6 rounded-full text-white bg-secondary flex justify-center items center font-bold">
-                        ${i + 1}</div>
-                    <div class="flex flex-col gap-2">
-                        <div class='text-base font-bold'>Stop ${i + 1}</div>
-                        <div class="color-gray">${el.lat.toFixed(4)}, ${el.lng.toFixed(4)}</div>
+                <div class="grid md:grid-cols-3 sm:grid-cols-1 gap-4 items-center border-gray p-4 bg-white rounded-2xl">
+                    <div class="flex gap-4 items-center">
+                        <div
+                            class="h-8 w-8 rounded-full text-white bg-secondary flex justify-center items-center font-bold shrink-0">
+                            ${i + 1}</div>
+                        <div class="flex flex-col gap-1">
+                            <div class='text-base font-bold'>Stop ${i + 1}</div>
+                            <div class="color-gray text-sm">${el.lat.toFixed(4)}, ${el.lng.toFixed(4)}</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <span class="text-xs color-gray">Coordinates</span>
+                        <span class="text-sm font-medium text-black">${el.lat.toFixed(6)}, ${el.lng.toFixed(6)}</span>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label for="stop-name-${i}" class="text-xs color-gray">Stop Name</label>
+                        <input
+                            type="text"
+                            id="stop-name-${i}"
+                            data-index="${i}"
+                            class="stop-name-input w-full"
+                            placeholder="Enter stop name (e.g., Ratna Park)"
+                            value="${safeName}"
+                        >
                     </div>
                 </div>
             `

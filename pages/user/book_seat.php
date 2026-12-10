@@ -66,9 +66,9 @@ $availablebus = [1, 2, 3]
                     </div>
                     <div class="flex flex-col gap-4 mt-6">
 
-                        <a href="<?php echo BASEURL . "pages/user/book_seat.php" ?>"
-                            class="py-3 flex justify-center items-center  text-white bg-secondary gap-2 font-medium shadow rounded-full no-underline nav-link-item-hover">Book
-                            seat now <i class="fa-solid fa-arrow-right"></i></a>
+                        <button type="button" id="confirm-book-seat-btn"
+                            class="py-3 flex justify-center items-center text-white bg-secondary gap-2 font-medium shadow rounded-full border-none cursor-pointer nav-link-item-hover">Book
+                            seat now <i class="fa-solid fa-arrow-right"></i></button>
 
 
 

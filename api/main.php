@@ -79,6 +79,22 @@ if ($_SERVER['REQUEST_METHOD'] === "GET") {
             getSavedPlaces($conn);
             break;
 
+        case "getBookingStatus":
+            getBookingStatus($conn);
+            break;
+
+        case "getDriverBookings":
+            getDriverBookings($conn);
+            break;
+
+        case "getUserBookings":
+            getUserBookings($conn);
+            break;
+
+        case "getLocationReviews":
+            getLocationReviews($conn);
+            break;
+
         default:
             echo json_encode([
                 "status" => 400,
@@ -107,6 +123,22 @@ if ($_SERVER['REQUEST_METHOD'] === "GET") {
 
         case "toggleSavedPlace":
             toggleSavedPlace($conn);
+            break;
+
+        case "createBooking":
+            createBooking($conn);
+            break;
+
+        case "respondBooking":
+            respondBooking($conn);
+            break;
+
+        case "cancelBooking":
+            cancelBooking($conn);
+            break;
+
+        case "addLocationReview":
+            addLocationReview($conn);
             break;
         
         default:

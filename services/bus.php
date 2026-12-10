@@ -119,7 +119,25 @@ function handleRouteSave($conn)
         return;
     }
 
-    $routeStops = json_encode($routeStops);
+    $cleanStops = [];
+    foreach ($routeStops as $index => $stop) {
+        if (!isset($stop['lat'], $stop['lng'])) {
+            continue;
+        }
+        $stopName = trim((string)($stop['name'] ?? ''));
+        $cleanStops[] = [
+            "lat" => (float) $stop['lat'],
+            "lng" => (float) $stop['lng'],
+            "name" => $stopName !== '' ? $stopName : ("Stop " . ($index + 1))
+        ];
+    }
+
+    if (count($cleanStops) < 2) {
+        respondJson(400, "Invalid Route Stops");
+        return;
+    }
+
+    $routeStops = json_encode($cleanStops);
 
     $stmt = mysqli_prepare($conn, "
         INSERT INTO route(route_name, distance, total_stops, route_stops)
@@ -409,5 +427,419 @@ function getActiveBusData($conn)
     } else {
         respondJson(400, mysqli_error($conn));
     }
+}
+
+function haversineDistanceKm($lat1, $lon1, $lat2, $lon2)
+{
+    $earthRadius = 6371;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLon = deg2rad($lon2 - $lon1);
+    $a = sin($dLat / 2) * sin($dLat / 2) +
+        cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
+        sin($dLon / 2) * sin($dLon / 2);
+    $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+    return $earthRadius * $c;
+}
+
+function findNearestStop($stops, $targetLat, $targetLng)
+{
+    if (!is_array($stops) || empty($stops)) {
+        return null;
+    }
+
+    $bestStop = null;
+    $minDist = PHP_FLOAT_MAX;
+
+    foreach ($stops as $index => $stop) {
+        if (!isset($stop['lat'], $stop['lng'])) {
+            continue;
+        }
+        $stopLat = (float) $stop['lat'];
+        $stopLng = (float) $stop['lng'];
+        $dist = haversineDistanceKm((float) $targetLat, (float) $targetLng, $stopLat, $stopLng);
+        if ($dist < $minDist) {
+            $minDist = $dist;
+            $stopName = trim((string)($stop['name'] ?? ''));
+            $bestStop = [
+                "index" => (int) $index,
+                "lat" => $stopLat,
+                "lng" => $stopLng,
+                "name" => $stopName !== '' ? $stopName : ("Stop " . ($index + 1)),
+                "distance_km" => round($dist, 3)
+            ];
+        }
+    }
+
+    return $bestStop;
+}
+
+function createBooking($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "user") {
+        respondJson(401, "Only traveler accounts can book a seat.");
+    }
+
+    $userId = (int) $verifyUser->user_id;
+    $busId = isset($_POST['bus_id']) ? (int) $_POST['bus_id'] : 0;
+    $locationId = isset($_POST['location_id']) ? (int) $_POST['location_id'] : 0;
+    $userLat = isset($_POST['user_lat']) ? (float) $_POST['user_lat'] : null;
+    $userLng = isset($_POST['user_lng']) ? (float) $_POST['user_lng'] : null;
+    $fare = isset($_POST['fare']) && is_numeric($_POST['fare']) ? (float) $_POST['fare'] : 0;
+
+    if ($busId <= 0 || $locationId <= 0 || $userLat === null || $userLng === null) {
+        respondJson(400, "Missing required booking details.");
+    }
+
+    $busStmt = mysqli_prepare($conn, "
+        SELECT b.bus_id, b.bus_number, r.route_id, r.route_name, r.route_stops
+        FROM bus b
+        LEFT JOIN route r ON b.route_id = r.route_id
+        WHERE b.bus_id = ? AND b.status = 'approved'
+        LIMIT 1
+    ");
+    mysqli_stmt_bind_param($busStmt, "i", $busId);
+    mysqli_stmt_execute($busStmt);
+    $busRes = mysqli_stmt_get_result($busStmt);
+    $bus = mysqli_fetch_assoc($busRes);
+    mysqli_stmt_close($busStmt);
+
+    if (!$bus) {
+        respondJson(404, "Selected bus not found or not approved.");
+    }
+
+    $locStmt = mysqli_prepare($conn, "SELECT location_id, place_name, latitude, longitude FROM location WHERE location_id = ? LIMIT 1");
+    mysqli_stmt_bind_param($locStmt, "i", $locationId);
+    mysqli_stmt_execute($locStmt);
+    $locRes = mysqli_stmt_get_result($locStmt);
+    $location = mysqli_fetch_assoc($locRes);
+    mysqli_stmt_close($locStmt);
+
+    if (!$location) {
+        respondJson(404, "Destination location not found.");
+    }
+
+    $routeStops = json_decode($bus['route_stops'] ?? '[]', true);
+    $pickupStop = findNearestStop($routeStops, $userLat, $userLng);
+    $dropoffStop = findNearestStop($routeStops, $location['latitude'], $location['longitude']);
+
+    if ($fare <= 0) {
+        $distKm = haversineDistanceKm($userLat, $userLng, (float) $location['latitude'], (float) $location['longitude']);
+        $fare = $distKm < 5 ? 25 : round(5 * $distKm, 2);
+    }
+
+    $userCoordinateJson = json_encode(["lat" => $userLat, "lng" => $userLng]);
+    $pickupStopJson = json_encode($pickupStop);
+    $dropoffStopJson = json_encode($dropoffStop);
+
+    $insertStmt = mysqli_prepare($conn, "
+        INSERT INTO booking (user_id, bus_id, location_id, booking_status, user_coordinate, fare, pickup_stop, dropoff_stop)
+        VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)
+    ");
+    if (!$insertStmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param(
+        $insertStmt,
+        "iiisdss",
+        $userId,
+        $busId,
+        $locationId,
+        $userCoordinateJson,
+        $fare,
+        $pickupStopJson,
+        $dropoffStopJson
+    );
+
+    if (mysqli_stmt_execute($insertStmt)) {
+        $bookingId = mysqli_insert_id($conn);
+        mysqli_stmt_close($insertStmt);
+        respondJson(200, "Booking request sent to driver.", [
+            "booking_id" => $bookingId,
+            "booking_status" => "pending",
+            "fare" => $fare,
+            "pickup_stop" => $pickupStop,
+            "dropoff_stop" => $dropoffStop
+        ]);
+    } else {
+        $err = mysqli_stmt_error($insertStmt);
+        mysqli_stmt_close($insertStmt);
+        respondJson(500, $err ?: "Failed to create booking.");
+    }
+}
+
+function getBookingStatus($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "user") {
+        respondJson(401, "Unauthorized");
+    }
+
+    $userId = (int) $verifyUser->user_id;
+    $bookingId = isset($_GET['booking_id']) ? (int) $_GET['booking_id'] : 0;
+
+    if ($bookingId <= 0) {
+        respondJson(400, "Valid booking_id is required.");
+    }
+
+    $stmt = mysqli_prepare($conn, "
+        SELECT
+            bk.*,
+            b.bus_number,
+            b.vehicle_type,
+            du.name AS driver_name,
+            du.phone AS driver_phone,
+            r.route_name,
+            r.route_stops,
+            l.place_name,
+            l.latitude AS location_latitude,
+            l.longitude AS location_longitude
+        FROM booking bk
+        INNER JOIN bus b ON bk.bus_id = b.bus_id
+        INNER JOIN users du ON b.user_id = du.user_id
+        LEFT JOIN route r ON b.route_id = r.route_id
+        INNER JOIN location l ON bk.location_id = l.location_id
+        WHERE bk.booking_id = ? AND bk.user_id = ?
+        LIMIT 1
+    ");
+    mysqli_stmt_bind_param($stmt, "ii", $bookingId, $userId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $booking = mysqli_fetch_assoc($res);
+    mysqli_stmt_close($stmt);
+
+    if (!$booking) {
+        respondJson(404, "Booking not found.");
+    }
+
+    $booking['user_coordinate'] = json_decode($booking['user_coordinate'] ?? 'null', true);
+    $booking['pickup_stop'] = json_decode($booking['pickup_stop'] ?? 'null', true);
+    $booking['dropoff_stop'] = json_decode($booking['dropoff_stop'] ?? 'null', true);
+    $booking['route_stops'] = json_decode($booking['route_stops'] ?? '[]', true);
+
+    respondJson(200, "Booking fetched successfully.", ["booking" => $booking]);
+}
+
+function getDriverBookings($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "driver") {
+        respondJson(401, "Only drivers can access ride requests.");
+    }
+
+    $driverUserId = (int) $verifyUser->user_id;
+
+    $stmt = mysqli_prepare($conn, "
+        SELECT
+            bk.*,
+            u.name AS passenger_name,
+            u.phone AS passenger_phone,
+            u.email AS passenger_email,
+            b.bus_number,
+            r.route_id,
+            r.route_name,
+            r.route_stops,
+            l.place_name,
+            l.latitude AS location_latitude,
+            l.longitude AS location_longitude
+        FROM booking bk
+        INNER JOIN bus b ON bk.bus_id = b.bus_id
+        INNER JOIN users u ON bk.user_id = u.user_id
+        LEFT JOIN route r ON b.route_id = r.route_id
+        INNER JOIN location l ON bk.location_id = l.location_id
+        WHERE b.user_id = ?
+        ORDER BY bk.booking_id DESC
+    ");
+    mysqli_stmt_bind_param($stmt, "i", $driverUserId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $bookings = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+    mysqli_stmt_close($stmt);
+
+    foreach ($bookings as &$bk) {
+        $bk['user_coordinate'] = json_decode($bk['user_coordinate'] ?? 'null', true);
+        $bk['route_stops'] = json_decode($bk['route_stops'] ?? '[]', true);
+        $bk['pickup_stop'] = json_decode($bk['pickup_stop'] ?? 'null', true);
+        $bk['dropoff_stop'] = json_decode($bk['dropoff_stop'] ?? 'null', true);
+
+        if (!$bk['pickup_stop'] && is_array($bk['user_coordinate']) && isset($bk['user_coordinate']['lat'], $bk['user_coordinate']['lng'])) {
+            $bk['pickup_stop'] = findNearestStop($bk['route_stops'], $bk['user_coordinate']['lat'], $bk['user_coordinate']['lng']);
+        }
+        if (!$bk['dropoff_stop']) {
+            $bk['dropoff_stop'] = findNearestStop($bk['route_stops'], $bk['location_latitude'], $bk['location_longitude']);
+        }
+    }
+
+    respondJson(200, "Driver bookings fetched successfully.", ["bookings" => $bookings]);
+}
+
+function respondBooking($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "driver") {
+        respondJson(401, "Only drivers can respond to ride requests.");
+    }
+
+    $driverUserId = (int) $verifyUser->user_id;
+    $bookingId = isset($_POST['booking_id']) ? (int) $_POST['booking_id'] : 0;
+    $status = $_POST['status'] ?? '';
+
+    if ($bookingId <= 0 || !in_array($status, ["accepted", "rejected"], true)) {
+        respondJson(400, "Valid booking_id and status (accepted/rejected) are required.");
+    }
+
+    $stmt = mysqli_prepare($conn, "
+        UPDATE booking bk
+        INNER JOIN bus b ON bk.bus_id = b.bus_id
+        SET bk.booking_status = ?
+        WHERE bk.booking_id = ? AND b.user_id = ?
+    ");
+    if (!$stmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "sii", $status, $bookingId, $driverUserId);
+    if (mysqli_stmt_execute($stmt)) {
+        $affected = mysqli_stmt_affected_rows($stmt);
+        mysqli_stmt_close($stmt);
+        if ($affected === 0) {
+            respondJson(404, "Booking not found or already updated.");
+        }
+        respondJson(200, "Booking " . $status . " successfully.", [
+            "booking_id" => $bookingId,
+            "booking_status" => $status
+        ]);
+    } else {
+        $err = mysqli_stmt_error($stmt);
+        mysqli_stmt_close($stmt);
+        respondJson(500, $err ?: "Failed to update booking.");
+    }
+}
+
+function cancelBooking($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "user") {
+        respondJson(401, "Only traveler accounts can cancel a ride.");
+    }
+
+    $userId = (int) $verifyUser->user_id;
+    $bookingId = isset($_POST['booking_id']) ? (int) $_POST['booking_id'] : 0;
+
+    if ($bookingId <= 0) {
+        respondJson(400, "Valid booking_id is required.");
+    }
+
+    $stmt = mysqli_prepare($conn, "
+        UPDATE booking
+        SET booking_status = 'cancelled'
+        WHERE booking_id = ? AND user_id = ? AND booking_status IN ('pending', 'accepted')
+    ");
+    if (!$stmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "ii", $bookingId, $userId);
+    if (mysqli_stmt_execute($stmt)) {
+        $affected = mysqli_stmt_affected_rows($stmt);
+        mysqli_stmt_close($stmt);
+        if ($affected === 0) {
+            respondJson(404, "Active booking not found or already closed.");
+        }
+        respondJson(200, "Ride cancelled successfully.", [
+            "booking_id" => $bookingId,
+            "booking_status" => "cancelled"
+        ]);
+    } else {
+        $err = mysqli_stmt_error($stmt);
+        mysqli_stmt_close($stmt);
+        respondJson(500, $err ?: "Failed to cancel ride.");
+    }
+}
+
+function getUserBookings($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "user") {
+        respondJson(401, "Only traveler accounts can view booking history.");
+    }
+
+    $userId = (int) $verifyUser->user_id;
+
+    $stmt = mysqli_prepare($conn, "
+        SELECT
+            bk.*,
+            b.bus_number,
+            b.vehicle_type,
+            du.name AS driver_name,
+            du.phone AS driver_phone,
+            r.route_name,
+            l.place_name,
+            l.place_category,
+            l.city_region
+        FROM booking bk
+        INNER JOIN bus b ON bk.bus_id = b.bus_id
+        INNER JOIN users du ON b.user_id = du.user_id
+        LEFT JOIN route r ON b.route_id = r.route_id
+        INNER JOIN location l ON bk.location_id = l.location_id
+        WHERE bk.user_id = ?
+        ORDER BY bk.booking_id DESC
+    ");
+    if (!$stmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "i", $userId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $bookings = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+    mysqli_stmt_close($stmt);
+
+    foreach ($bookings as &$bk) {
+        $bk['user_coordinate'] = json_decode($bk['user_coordinate'] ?? 'null', true);
+        $bk['pickup_stop'] = json_decode($bk['pickup_stop'] ?? 'null', true);
+        $bk['dropoff_stop'] = json_decode($bk['dropoff_stop'] ?? 'null', true);
+    }
+
+    respondJson(200, "User bookings fetched successfully.", [
+        "bookings" => $bookings
+    ]);
 }
 ?>

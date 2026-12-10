@@ -16,6 +16,8 @@ import { HandleOtp } from "./otpPage.js";
 import { LoadRegisterBus } from "./register-bus.js";
 import { LoadRouteBuild } from "./route-build.js";
 import { LoadProfile } from "./profile.js";
+import { LoadPickupRoute } from "./pickupRoute.js";
+import { LoadBookingHistory } from "./bookingHistory.js";
 import { HandleViewLocation } from "./viewLocation.js";
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -35,6 +37,8 @@ document.addEventListener("DOMContentLoaded", () => {
     LoadFunction();
     HandleOtp()
     LoadProfile();
+    LoadPickupRoute();
+    LoadBookingHistory();
 
     LoadIntersectionObserver();
     HandleViewLocation();

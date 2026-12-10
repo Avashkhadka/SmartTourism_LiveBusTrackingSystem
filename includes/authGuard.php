@@ -31,6 +31,7 @@ $customerPages = [
     "otpPage.php",
     "forgot-password.php",
     "book_seat.php",
+    "pickup_route.php",
 ];
 $adminPages = [
     "logout.php",

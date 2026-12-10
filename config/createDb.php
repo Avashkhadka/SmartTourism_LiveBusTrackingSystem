@@ -13,6 +13,8 @@ if (!$conn) {
     createBusTable($conn);
     createLocationTable($conn);
     createSavedPlaceTable($conn);
+    createBookingTable($conn);
+    createReviewTable($conn);
     // populateInitialLocationData($conn);
     // addLocationInformation($conn);
 }
@@ -238,6 +240,55 @@ function createSavedPlaceTable($conn)
         echo "<br>Saved Place Table Created Successfully!!!";
     } else {
         echo "<br>Error Creating Saved Place Table: " . mysqli_error($conn);
+    }
+}
+
+function createBookingTable($conn)
+{
+    $sql = "CREATE TABLE IF NOT EXISTS booking(
+        booking_id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        bus_id INT NOT NULL,
+        location_id INT NOT NULL,
+        booking_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        booking_status ENUM('pending', 'accepted', 'rejected', 'cancelled') DEFAULT 'pending',
+        user_coordinate JSON NOT NULL,
+        fare DECIMAL(10,2) DEFAULT NULL,
+        pickup_stop JSON DEFAULT NULL,
+        dropoff_stop JSON DEFAULT NULL,
+
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (bus_id) REFERENCES bus(bus_id) ON DELETE CASCADE,
+        FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE CASCADE
+    )";
+
+    $res = mysqli_query($conn, $sql);
+    if ($res) {
+        echo "<br>Booking Table Created Successfully!!!";
+    } else {
+        echo "<br>Error Creating Booking Table: " . mysqli_error($conn);
+    }
+}
+
+function createReviewTable($conn)
+{
+    $sql = "CREATE TABLE IF NOT EXISTS review(
+        review_id INT AUTO_INCREMENT PRIMARY KEY,
+        location_id INT NOT NULL,
+        user_id INT NOT NULL,
+        rating TINYINT NOT NULL,
+        comment TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+        FOREIGN KEY (location_id) REFERENCES location(location_id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+    )";
+
+    $res = mysqli_query($conn, $sql);
+    if ($res) {
+        echo "<br>Review Table Created Successfully!!!";
+    } else {
+        echo "<br>Error Creating Review Table: " . mysqli_error($conn);
     }
 }
 function populateInitialLocationData($conn)

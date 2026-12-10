@@ -25,11 +25,8 @@ const escapeHtml = (value) => {
 
 const getInitials = (name) => {
     const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return "U";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return parts.length ? parts[0][0].toUpperCase() : "U";
 };
-
 const renderInfoTile = (iconClass, label, value) => /*html*/ `
     <div class="bgcolor-ternary border-gray rounded-xl p-3 flex items-center gap-3">
         <div class="h-9 w-9 rounded-full bg-white border-gray flex justify-center items-center color-secondary shrink-0">

@@ -41,7 +41,7 @@
 
                     </div>
                     <div class="location-heading-sub text-sm mt-2 color-gray">
-                        <span> <i class="fa-solid fa-star"></i> rating</span><span class="totalDistance"> km
+                        <span id="location-rating-summary"> <i class="fa-solid fa-star" style="color: #f59e0b;"></i> No reviews yet</span><span class="totalDistance"> km
                             away</span><span><i class="fa-regular fa-alarm-clock"></i> time</span><span><i
                                 class="fa-solid fa-user-group" style="color:#5B3A8E;"></i> crowd</span>
                     </div>
@@ -59,6 +59,53 @@
                     <div class="mt-6 text-lg font-semibold mb-4 ">How to get there</div>
 
                     <div id="map" class="h-80 w-full rounded-2xl border-gray"></div>
+
+                    <!-- Reviews & Ratings Section -->
+                    <div class="mt-8 bg-white border-gray rounded-2xl p-6 flex flex-col gap-5 shadow-sm">
+                        <div class="flex justify-between items-center border-b-gray pb-3">
+                            <h2 class="text-xl font-semibold text-black">Reviews & Ratings</h2>
+                            <span id="reviews-avg-badge"
+                                class="text-xs font-bold px-3 py-1 rounded-full bg-skin color-warm">
+                                No reviews yet
+                            </span>
+                        </div>
+
+                        <form id="location-review-form" class="bgcolor-ternary border-gray rounded-xl p-4 flex flex-col gap-3">
+                            <div class="flex justify-between items-center flex-wrap gap-2">
+                                <span class="text-sm font-semibold text-black">Rate this place</span>
+                                <div id="review-star-picker" class="flex gap-2 text-lg cursor-pointer">
+                                    <i class="fa-solid fa-star review-star" data-rating="1" style="color: #f59e0b;"></i>
+                                    <i class="fa-solid fa-star review-star" data-rating="2" style="color: #f59e0b;"></i>
+                                    <i class="fa-solid fa-star review-star" data-rating="3" style="color: #f59e0b;"></i>
+                                    <i class="fa-solid fa-star review-star" data-rating="4" style="color: #f59e0b;"></i>
+                                    <i class="fa-solid fa-star review-star" data-rating="5" style="color: #f59e0b;"></i>
+                                </div>
+                                <input type="hidden" id="review-rating-input" name="rating" value="5">
+                            </div>
+
+                            <textarea
+                                id="review-comment"
+                                name="comment"
+                                rows="3"
+                                placeholder="Share your experience about this place..."
+                                class="w-full border-gray rounded-lg p-3 text-sm bg-white"
+                                style="resize: vertical; outline: none;"
+                            ></textarea>
+
+                            <div class="flex justify-end">
+                                <button type="submit"
+                                    class="py-2 px-6 bg-secondary text-white text-sm font-semibold border-none rounded-full cursor-pointer nav-link-item-hover">
+                                    Post Review
+                                </button>
+                            </div>
+                        </form>
+
+                        <div id="location-reviews-list" class="flex flex-col gap-3">
+                            <div class="p-6 text-center color-gray border-gray rounded-xl text-sm">
+                                Loading reviews...
+                            </div>
+                        </div>
+                    </div>
 
                 </div>
                 <div class="reveal rounded-2xl border-gray p-6 side-form">
