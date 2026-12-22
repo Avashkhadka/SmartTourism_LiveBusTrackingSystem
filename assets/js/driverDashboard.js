@@ -233,6 +233,7 @@ class DriverDashboard {
                     lng: Number(stop?.lng),
                     entering: [],
                     exiting: [],
+                    dropoffCodes: new Map(),
                 });
             }
             return stopMap.get(key);
@@ -246,6 +247,10 @@ class DriverDashboard {
             if (bk.dropoff_stop) {
                 const entry = ensureStopEntry(bk.dropoff_stop, "Drop-off Stop");
                 entry.exiting.push(bk.passenger_name);
+                if (bk.dropoff_code) {
+                    const locLabel = bk.place_name || entry.name;
+                    entry.dropoffCodes.set(locLabel, bk.dropoff_code);
+                }
             }
         });
 
@@ -285,6 +290,17 @@ class DriverDashboard {
 
         const otherStops = activeStops.filter((stop) => stop.key !== nextStop.key);
 
+        const renderDropoffCodes = (codesMap) => {
+            if (!codesMap || codesMap.size === 0) return "";
+            const rows = Array.from(codesMap.entries()).map(([locName, code]) => `
+                <div class="bg-white border-gray rounded-lg px-3 py-2 flex justify-between items-center text-xs">
+                    <span class="color-gray">Drop-off Code (${this.escapeHtml(locName)})</span>
+                    <span class="font-bold text-sm color-secondary">${this.escapeHtml(code)}</span>
+                </div>
+            `).join("");
+            return `<div class="flex flex-col gap-2 mt-1">${rows}</div>`;
+        };
+
         this.nextStopContainer.innerHTML = /*html*/`
             <div class="bg-secondary-light border-gray rounded-xl p-4 flex flex-col gap-3">
                 <div class="flex justify-between items-center">
@@ -308,6 +324,7 @@ class DriverDashboard {
                     <div class="flex flex-wrap gap-2">
                         ${renderPassengerPills(nextStop.exiting, "No passengers exiting here")}
                     </div>
+                    ${renderDropoffCodes(nextStop.dropoffCodes)}
                 </div>
             </div>
 
@@ -323,6 +340,7 @@ class DriverDashboard {
                                 <span class="color-gray">| Exit:</span>
                                 <span>${stop.exiting.length ? stop.exiting.map((n) => this.escapeHtml(n)).join(", ") : "None"}</span>
                             </div>
+                            ${renderDropoffCodes(stop.dropoffCodes)}
                         </div>
                     `).join("")}
                 </div>

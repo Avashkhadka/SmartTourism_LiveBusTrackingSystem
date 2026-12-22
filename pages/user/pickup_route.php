@@ -40,6 +40,34 @@
                             <span id="pickup-stop-title" class="text-lg font-bold color-secondary">Loading...</span>
                         </div>
 
+                        <div class="bg-secondary-light border-gray rounded-xl p-4 flex justify-between items-center">
+                            <div class="flex flex-col gap-1">
+                                <span class="text-xs color-gray">Your Ride OTP</span>
+                                <span class="text-xs color-gray">Show this OTP after driver acceptance</span>
+                            </div>
+                            <span id="pickup-ride-otp" class="text-xl font-bold color-secondary tracking-widest-long">------</span>
+                        </div>
+
+                        <form id="complete-ride-form" class="bgcolor-ternary border-gray rounded-xl p-4 flex flex-col gap-2">
+                            <label for="dropoff-code-input" class="text-xs font-semibold text-black">
+                                Enter Drop-off Code to Complete Ride
+                            </label>
+                            <div class="flex gap-2">
+                                <input
+                                    type="text"
+                                    id="dropoff-code-input"
+                                    name="code"
+                                    placeholder="Enter driver code"
+                                    class="w-full bg-white text-sm"
+                                >
+                                <button type="submit"
+                                    class="px-4 py-2 bg-secondary text-white text-xs font-semibold border-none rounded-lg cursor-pointer"
+                                    style="text-wrap: nowrap;">
+                                    Complete
+                                </button>
+                            </div>
+                        </form>
+
                         <div class="flex justify-between text-sm py-2 border-b-gray">
                             <span class="color-gray">Walking Distance</span>
                             <span id="walk-distance" class="font-semibold text-black">--</span>

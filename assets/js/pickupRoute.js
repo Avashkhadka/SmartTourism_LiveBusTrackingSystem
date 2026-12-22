@@ -45,6 +45,7 @@ export const LoadPickupRoute = async () => {
 
         populateSummary(booking);
         bindCancelRide(booking.booking_id);
+        bindCompleteRide(booking.booking_id);
         await renderWalkingMap(booking);
     } catch (err) {
         console.error("Failed to load pickup route:", err);
@@ -58,6 +59,10 @@ const populateSummary = (booking) => {
 
     document.getElementById("pickup-booking-id").textContent = `Booking #${booking.booking_id}`;
     document.getElementById("pickup-stop-title").textContent = pickupStop.name || "Nearest Bus Stop";
+    const otpElem = document.getElementById("pickup-ride-otp");
+    if (otpElem) {
+        otpElem.textContent = booking.ride_otp || "------";
+    }
     document.getElementById("pickup-bus-number").textContent = booking.bus_number || "N/A";
     document.getElementById("pickup-route-name").textContent = booking.route_name || "N/A";
     document.getElementById("pickup-destination").textContent = booking.place_name || "N/A";
@@ -195,6 +200,49 @@ const bindCancelRide = (bookingId) => {
             console.error("Failed to cancel ride:", err);
             Toast("Something went wrong.", "Error");
             cancelBtn.disabled = false;
+        }
+    });
+};
+
+const bindCompleteRide = (bookingId) => {
+    const form = document.getElementById("complete-ride-form");
+    const codeInput = document.getElementById("dropoff-code-input");
+    if (!form) return;
+
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const code = (codeInput?.value || "").trim();
+        if (!code) {
+            Toast("Please enter the drop-off code provided by your driver.", "Error");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("action", "completeBooking");
+        formData.append("booking_id", bookingId);
+        formData.append("code", code);
+
+        try {
+            const res = await fetch(`${BASEURL}api/main.php`, {
+                method: "POST",
+                headers: {
+                    Authorization: localStorage.getItem("jwtToken") || "",
+                },
+                body: formData,
+            });
+
+            const data = await res.json();
+            if (data.status === 200) {
+                Toast(data.message || "Ride completed!", "Success");
+                setTimeout(() => {
+                    window.location.href = `${BASEURL}pages/user/booking.php`;
+                }, 1000);
+            } else {
+                Toast(data.message || "Invalid drop-off code.", "Error");
+            }
+        } catch (err) {
+            console.error("Failed to complete ride:", err);
+            Toast("Something went wrong.", "Error");
         }
     });
 };

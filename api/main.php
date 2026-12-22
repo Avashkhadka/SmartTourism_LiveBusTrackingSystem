@@ -140,6 +140,10 @@ if ($_SERVER['REQUEST_METHOD'] === "GET") {
         case "addLocationReview":
             addLocationReview($conn);
             break;
+
+        case "completeBooking":
+            completeBookingByCode($conn);
+            break;
         
         default:
             echo json_encode([

@@ -118,6 +118,13 @@ const renderActiveBookings = (container, bookings) => {
                     </div>
                 </div>
 
+                ${isAccepted && bk.ride_otp ? `
+                    <div class="bg-secondary-light border-gray rounded-xl px-4 py-2 flex justify-between items-center text-xs">
+                        <span class="color-gray font-medium">Ride OTP</span>
+                        <span class="font-bold text-sm color-secondary">${escapeHtml(bk.ride_otp)}</span>
+                    </div>
+                ` : ""}
+
                 <div class="flex justify-between items-center gap-2 pt-2 border-t-gray">
                     <span class="text-xs color-gray">
                         Driver: <strong class="text-black">${escapeHtml(bk.driver_name)}</strong> (${escapeHtml(bk.driver_phone)})
@@ -164,10 +171,13 @@ const renderPastBookings = (container, bookings) => {
         const dropoffStop = bk.dropoff_stop?.name || "Exit Stop";
         const dateStr = bk.booking_date ? bk.booking_date.split(" ")[0] : "";
         const isCancelled = bk.booking_status === "cancelled";
+        const isCompleted = bk.booking_status === "completed";
 
-        const badgeClass = isCancelled
-            ? "bg-skin color-warm"
-            : "bg-secondary-25 color-secondary";
+        const badgeClass = isCompleted
+            ? "bg-success-light text-success"
+            : isCancelled
+                ? "bg-skin color-warm"
+                : "bg-secondary-25 color-secondary";
 
         return /*html*/`
             <article class="bg-white border-gray rounded-2xl p-5 shadow-sm flex flex-col gap-3">

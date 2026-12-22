@@ -11,6 +11,11 @@ export function Card(location, isSaved = false) {
     const distanceLabel = typeof location.distance === "number"
         ? `${location.distance.toFixed(2)} km`
         : (location.city_region || "");
+    const totalReviews = Number(location.total_reviews || 0);
+    const avgRating = Number(location.average_rating || 0);
+    const ratingHtml = totalReviews > 0
+        ? `<span class="flex items-center gap-1 text-xs font-semibold text-black"><i class="fa-solid fa-star" style="color: #f59e0b;"></i> ${avgRating.toFixed(1)} <span class="color-gray font-normal">(${totalReviews})</span></span>`
+        : `<span class="flex items-center gap-1 text-xs font-medium color-gray"><i class="fa-solid fa-star" style="color: #d1d5db;"></i> No reviews</span>`;
 
     return /*html*/ `<article class="w-full reveal card rounded-2xl overflow-hidden shadow-lg" data-location-id="${location.location_id}">
         <div class="relative">
@@ -51,6 +56,10 @@ export function Card(location, isSaved = false) {
                 <h3 class="font-medium text-xs color-gray">
                     ${distanceLabel}
                 </h3>
+            </div>
+
+            <div class="mt-2">
+                ${ratingHtml}
             </div>
 
             <p class="text-xs color-gray font-medium my-4">

@@ -40,6 +40,8 @@ function handleGetLocation($conn)
         if ($verifyUser->role == "user") {
             $sql = "SELECT 
                         l.*,
+                        COALESCE(rv.average_rating, 0) AS average_rating,
+                        COALESCE(rv.total_reviews, 0) AS total_reviews,
                         COALESCE(
                             JSON_ARRAYAGG(li.image_path),
                             JSON_ARRAY()
@@ -47,6 +49,11 @@ function handleGetLocation($conn)
                     FROM location l
                     LEFT JOIN location_images li 
                         ON l.location_id = li.location_id
+                    LEFT JOIN (
+                        SELECT location_id, ROUND(AVG(rating), 1) AS average_rating, COUNT(*) AS total_reviews
+                        FROM review
+                        GROUP BY location_id
+                    ) rv ON l.location_id = rv.location_id
                     WHERE l.status = 'approved'
                     GROUP BY l.location_id
                     LIMIT $lim OFFSET $offset;";
@@ -54,6 +61,8 @@ function handleGetLocation($conn)
             $sql = "SELECT 
                         l.*,
                         u.name AS creator_name,
+                        COALESCE(rv.average_rating, 0) AS average_rating,
+                        COALESCE(rv.total_reviews, 0) AS total_reviews,
                         COALESCE(
                             JSON_ARRAYAGG(li.image_path),
                             JSON_ARRAY()
@@ -61,6 +70,11 @@ function handleGetLocation($conn)
                     FROM location l
                     LEFT JOIN location_images li 
                         ON l.location_id = li.location_id
+                    LEFT JOIN (
+                        SELECT location_id, ROUND(AVG(rating), 1) AS average_rating, COUNT(*) AS total_reviews
+                        FROM review
+                        GROUP BY location_id
+                    ) rv ON l.location_id = rv.location_id
                     LEFT JOIN users u
                         ON l.created_by = u.user_id
                     GROUP BY l.location_id

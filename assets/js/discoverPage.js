@@ -28,7 +28,8 @@ const fetchLocationData = async () => {
         let lastUpdatedTime = parseInt(sessionStorage.getItem("lastUpdatedTime")) || 0;
         let buff = parseInt((new Date().getTime() - lastUpdatedTime) / (1000 * 60));
         let isNewLocation = false
-        if (locationData.length === 0 || buff >= 15) {
+        const missingRatingCache = Array.isArray(locationData) && locationData.some((item) => item.average_rating === undefined);
+        if (locationData.length === 0 || buff >= 15 || missingRatingCache) {
             const res = await fetch(
                 `${BASEURL}api/location.php/getlocation`,
                 {
