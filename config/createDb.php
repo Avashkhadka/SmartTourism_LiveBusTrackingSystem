@@ -137,8 +137,6 @@ function createBusTable($conn)
         bus_number VARCHAR(100) DEFAULT NULL,
         vehicle_type VARCHAR(100) DEFAULT NULL,
         seat_capacity INT DEFAULT NULL,
-        current_latitude DECIMAL(10,8) DEFAULT NULL,
-        current_longitude DECIMAL(11,8) DEFAULT NULL,
         bill_book_no VARCHAR(100) DEFAULT NULL,
         insurance_number VARCHAR(100) DEFAULT NULL,
         bus_image JSON DEFAULT NULL,
