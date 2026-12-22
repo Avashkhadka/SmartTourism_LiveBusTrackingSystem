@@ -1,5 +1,4 @@
 import { AddText } from "../../utils/addText.js";
-import { calculateDistance } from "../../utils/calculateDistance.js";
 import { Toast } from "../../utils/toast.js";
 
 const { BASEURL, SOCKETPATH } = window.CONFIG;
@@ -12,8 +11,10 @@ class DriverDashboard {
         this.cardContainer = document.getElementById("driver-dashboard-card-container");
         this.rideRequestsContainer = document.getElementById("ride-requests-container");
         this.rideRequestsCount = document.getElementById("ride-requests-count");
-        this.nextStopContainer = document.getElementById("next-stop-container");
-        this.nextStopNameElem = document.getElementById("next-stop-name");
+        this.pickupListContainer = document.getElementById("pickup-list-container");
+        this.pickupListCount = document.getElementById("pickup-list-count");
+        this.dropoffListContainer = document.getElementById("dropoff-list-container");
+        this.dropoffListCount = document.getElementById("dropoff-list-count");
         this.socket = null;
         this.watchId = null;
         this.busData = null;
@@ -70,6 +71,15 @@ class DriverDashboard {
                 this.respondToBooking(bookingId, action);
             });
 
+            this.dropoffListContainer?.addEventListener("submit", (e) => {
+                const form = e.target.closest(".dropoff-otp-form");
+                if (!form) return;
+                e.preventDefault();
+                const bookingId = form.dataset.bookingId;
+                const otpInput = form.querySelector("input[name='dropoff_otp']");
+                this.completeRide(bookingId, otpInput?.value || "");
+            });
+
             await this.fetchDriverBookings();
             this.bookingPollTimer = setInterval(() => {
                 this.fetchDriverBookings();
@@ -114,7 +124,21 @@ class DriverDashboard {
 
             this.bookings = Array.isArray(data.bookings) ? data.bookings : [];
             this.renderRideRequests();
-            this.renderNextStopSection();
+            this.renderPickupList();
+
+            if (!this.dropoffListContainer?.contains(document.activeElement)) {
+                this.renderDropoffList();
+            }
+
+            const nextAccepted = this.bookings.find((b) => b.booking_status === "accepted");
+            const nextPickedUp = this.bookings.find((b) => b.booking_status === "picked_up");
+            if (nextAccepted) {
+                AddText("#head-card-driver-1", nextAccepted.pickup_stop?.name || "Pickup");
+            } else if (nextPickedUp) {
+                AddText("#head-card-driver-1", nextPickedUp.dropoff_stop?.name || "Drop-off");
+            } else {
+                AddText("#head-card-driver-1", "No Active Stop");
+            }
         } catch (err) {
             console.error("Failed to fetch driver bookings:", err);
         }
@@ -189,163 +213,107 @@ class DriverDashboard {
         }).join("");
     }
 
-    renderNextStopSection() {
-        if (!this.nextStopContainer) return;
+    renderPickupList() {
+        if (!this.pickupListContainer) return;
 
-        // Strictly include only approved bookings
-        const approvedBookings = this.bookings.filter(
+        const pickupBookings = this.bookings.filter(
             (bk) => bk.booking_status === "accepted"
         );
 
-        if (approvedBookings.length === 0) {
-            if (this.nextStopNameElem) {
-                this.nextStopNameElem.textContent = "No active stop";
-            }
-            AddText("#head-card-driver-1", "No Active Stop");
-            this.nextStopContainer.innerHTML = `
+        if (this.pickupListCount) {
+            this.pickupListCount.textContent = `${pickupBookings.length} Waiting`;
+        }
+
+        if (pickupBookings.length === 0) {
+            this.pickupListContainer.innerHTML = `
                 <div class="p-8 text-center color-gray border-gray rounded-xl text-sm">
-                    No approved passengers yet.
+                    No passengers waiting for pickup.
                 </div>
             `;
             return;
         }
 
-        const routeStops = Array.isArray(this.busData?.route_stops)
-            ? this.busData.route_stops
-            : (approvedBookings[0]?.route_stops || []);
+        this.pickupListContainer.innerHTML = pickupBookings.map((bk) => {
+            const pickupName = bk.pickup_stop?.name || "Pickup Stop";
 
-        const stopMap = new Map();
+            return /*html*/`
+                <div class="bg-secondary-light border-gray rounded-xl p-4 flex justify-between items-center gap-3">
+                    <div class="flex flex-col gap-1 min-w-0">
+                        <span class="font-bold text-black text-base">${this.escapeHtml(bk.passenger_name)}</span>
+                        <span class="text-xs color-gray">${this.escapeHtml(bk.passenger_phone)}</span>
+                        <span class="text-xs font-medium text-black">
+                            <i class="fa-solid fa-location-dot color-secondary"></i>
+                            Pickup: <strong>${this.escapeHtml(pickupName)}</strong>
+                        </span>
+                        <span class="text-xs color-gray">To: ${this.escapeHtml(bk.place_name)}</span>
+                    </div>
 
-        const getStopKey = (stop, fallbackLabel) => {
-            if (stop && Number.isInteger(stop.index)) return `idx-${stop.index}`;
-            const name = stop?.name || fallbackLabel;
-            return `name-${name}`;
-        };
-
-        const ensureStopEntry = (stop, fallbackLabel) => {
-            const key = getStopKey(stop, fallbackLabel);
-            if (!stopMap.has(key)) {
-                stopMap.set(key, {
-                    key,
-                    index: Number.isInteger(stop?.index) ? stop.index : 9999,
-                    name: stop?.name || fallbackLabel,
-                    lat: Number(stop?.lat),
-                    lng: Number(stop?.lng),
-                    entering: [],
-                    exiting: [],
-                    dropoffCodes: new Map(),
-                });
-            }
-            return stopMap.get(key);
-        };
-
-        approvedBookings.forEach((bk) => {
-            if (bk.pickup_stop) {
-                const entry = ensureStopEntry(bk.pickup_stop, "Pickup Stop");
-                entry.entering.push(bk.passenger_name);
-            }
-            if (bk.dropoff_stop) {
-                const entry = ensureStopEntry(bk.dropoff_stop, "Drop-off Stop");
-                entry.exiting.push(bk.passenger_name);
-                if (bk.dropoff_code) {
-                    const locLabel = bk.place_name || entry.name;
-                    entry.dropoffCodes.set(locLabel, bk.dropoff_code);
-                }
-            }
-        });
-
-        const activeStops = Array.from(stopMap.values()).sort((a, b) => a.index - b.index);
-
-        let nextStop = activeStops[0];
-        if (this.lastLat !== null && this.lastLng !== null && activeStops.length > 0) {
-            let bestDist = Infinity;
-            activeStops.forEach((stop) => {
-                if (Number.isFinite(stop.lat) && Number.isFinite(stop.lng)) {
-                    const dist = calculateDistance(this.lastLat, this.lastLng, stop.lat, stop.lng);
-                    if (dist < bestDist) {
-                        bestDist = dist;
-                        nextStop = stop;
-                    }
-                }
-            });
-        } else if (routeStops.length > 0 && activeStops.length > 0) {
-            nextStop = activeStops[0];
-        }
-
-        if (this.nextStopNameElem) {
-            this.nextStopNameElem.textContent = nextStop.name;
-        }
-        AddText("#head-card-driver-1", nextStop.name);
-
-        const renderPassengerPills = (names, emptyText) => {
-            if (!names.length) {
-                return `<span class="text-xs color-gray">${emptyText}</span>`;
-            }
-            return names.map((name) => `
-                <span class="px-3 py-1 rounded-full bg-white border-gray text-xs font-semibold text-black">
-                    ${this.escapeHtml(name)}
-                </span>
-            `).join("");
-        };
-
-        const otherStops = activeStops.filter((stop) => stop.key !== nextStop.key);
-
-        const renderDropoffCodes = (codesMap) => {
-            if (!codesMap || codesMap.size === 0) return "";
-            const rows = Array.from(codesMap.entries()).map(([locName, code]) => `
-                <div class="bg-white border-gray rounded-lg px-3 py-2 flex justify-between items-center text-xs">
-                    <span class="color-gray">Drop-off Code (${this.escapeHtml(locName)})</span>
-                    <span class="font-bold text-sm color-secondary">${this.escapeHtml(code)}</span>
-                </div>
-            `).join("");
-            return `<div class="flex flex-col gap-2 mt-1">${rows}</div>`;
-        };
-
-        this.nextStopContainer.innerHTML = /*html*/`
-            <div class="bg-secondary-light border-gray rounded-xl p-4 flex flex-col gap-3">
-                <div class="flex justify-between items-center">
-                    <span class="text-xs font-semibold color-gray uppercase">Current / Next Stop</span>
-                    <span class="text-sm font-bold color-secondary">${this.escapeHtml(nextStop.name)}</span>
-                </div>
-
-                <div class="flex flex-col gap-2">
-                    <span class="text-xs font-semibold text-black">
-                        <i class="fa-solid fa-arrow-right-to-bracket color-secondary"></i> Entering Bus
-                    </span>
-                    <div class="flex flex-wrap gap-2">
-                        ${renderPassengerPills(nextStop.entering, "No passengers entering here")}
+                    <div class="bg-white border-gray rounded-xl px-4 py-3 flex flex-col items-center shrink-0">
+                        <span class="text-xs color-gray font-medium">Pickup OTP</span>
+                        <span class="text-lg font-bold color-secondary">${this.escapeHtml(bk.ride_otp || "------")}</span>
                     </div>
                 </div>
+            `;
+        }).join("");
+    }
 
-                <div class="flex flex-col gap-2">
-                    <span class="text-xs font-semibold text-black">
-                        <i class="fa-solid fa-arrow-right-from-bracket color-warm"></i> Exiting Bus
-                    </span>
-                    <div class="flex flex-wrap gap-2">
-                        ${renderPassengerPills(nextStop.exiting, "No passengers exiting here")}
-                    </div>
-                    ${renderDropoffCodes(nextStop.dropoffCodes)}
+    renderDropoffList() {
+        if (!this.dropoffListContainer) return;
+
+        const dropoffBookings = this.bookings.filter(
+            (bk) => bk.booking_status === "picked_up"
+        );
+
+        if (this.dropoffListCount) {
+            this.dropoffListCount.textContent = `${dropoffBookings.length} On Board`;
+        }
+
+        if (dropoffBookings.length === 0) {
+            this.dropoffListContainer.innerHTML = `
+                <div class="p-8 text-center color-gray border-gray rounded-xl text-sm">
+                    No passengers on board.
                 </div>
-            </div>
+            `;
+            return;
+        }
 
-            ${otherStops.length > 0 ? `
-                <div class="flex flex-col gap-2">
-                    <span class="text-xs font-semibold color-gray uppercase">Other Approved Stops</span>
-                    ${otherStops.map((stop) => `
-                        <div class="bgcolor-ternary border-gray rounded-xl p-3 flex flex-col gap-2 text-xs">
-                            <span class="font-bold text-black">${this.escapeHtml(stop.name)}</span>
-                            <div class="flex flex-wrap gap-2">
-                                <span class="color-gray">Enter:</span>
-                                <span>${stop.entering.length ? stop.entering.map((n) => this.escapeHtml(n)).join(", ") : "None"}</span>
-                                <span class="color-gray">| Exit:</span>
-                                <span>${stop.exiting.length ? stop.exiting.map((n) => this.escapeHtml(n)).join(", ") : "None"}</span>
-                            </div>
-                            ${renderDropoffCodes(stop.dropoffCodes)}
+        this.dropoffListContainer.innerHTML = dropoffBookings.map((bk) => {
+            const dropoffName = bk.dropoff_stop?.name || "Drop-off Stop";
+            const pickupName = bk.pickup_stop?.name || "Pickup Stop";
+
+            return /*html*/`
+                <div class="bgcolor-ternary border-gray rounded-xl p-4 flex flex-col gap-3">
+                    <div class="flex justify-between items-start gap-2">
+                        <div class="flex flex-col gap-1">
+                            <span class="font-bold text-black text-base">${this.escapeHtml(bk.passenger_name)}</span>
+                            <span class="text-xs color-gray">Picked up at: ${this.escapeHtml(pickupName)}</span>
+                            <span class="text-xs font-medium text-black">
+                                <i class="fa-solid fa-flag-checkered color-secondary"></i>
+                                Drop-off: <strong>${this.escapeHtml(dropoffName)}</strong> (${this.escapeHtml(bk.place_name)})
+                            </span>
                         </div>
-                    `).join("")}
+                        <span class="text-xs font-bold px-3 py-1 rounded-full bg-white border-gray color-secondary">
+                            Rs ${this.escapeHtml(bk.fare ?? "0")}
+                        </span>
+                    </div>
+
+                    <form class="dropoff-otp-form flex gap-2 items-center" data-booking-id="${bk.booking_id}">
+                        <input
+                            type="text"
+                            name="dropoff_otp"
+                            placeholder="Enter Drop-off OTP"
+                            class="w-full bg-white text-sm"
+                        >
+                        <button
+                            type="submit"
+                            class="px-4 py-2 rounded-lg border-none bg-secondary text-white text-xs font-semibold cursor-pointer nav-link-item-hover"
+                            style="text-wrap: nowrap;">
+                            Stop Ride
+                        </button>
+                    </form>
                 </div>
-            ` : ""}
-        `;
+            `;
+        }).join("");
     }
 
     async respondToBooking(bookingId, status) {
@@ -372,6 +340,40 @@ class DriverDashboard {
             }
         } catch (err) {
             console.error("Failed to respond to booking:", err);
+            Toast("Something went wrong.", "Error");
+        }
+    }
+
+    async completeRide(bookingId, otp) {
+        const trimmedOtp = otp.trim();
+        if (!trimmedOtp) {
+            Toast("Please enter the drop-off OTP from the passenger.", "Error");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("action", "completeRideByDriver");
+        formData.append("booking_id", bookingId);
+        formData.append("otp", trimmedOtp);
+
+        try {
+            const res = await fetch(`${BASEURL}api/main.php`, {
+                method: "POST",
+                headers: {
+                    Authorization: localStorage.getItem("jwtToken") || "",
+                },
+                body: formData,
+            });
+
+            const data = await res.json();
+            if (data.status === 200) {
+                Toast(data.message || "Ride completed!", "Success");
+                await this.fetchDriverBookings();
+            } else {
+                Toast(data.message || "Invalid drop-off OTP.", "Error");
+            }
+        } catch (err) {
+            console.error("Failed to complete ride:", err);
             Toast("Something went wrong.", "Error");
         }
     }
@@ -441,8 +443,6 @@ class DriverDashboard {
                     AddText("#head-card-driver-0", "Online");
                     console.log("Driver went online. Watch ID:", this.watchId);
                 }
-
-                this.renderNextStopSection();
 
                 this.sendLocation(
                     pos.coords.latitude,

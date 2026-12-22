@@ -18,6 +18,7 @@ $driverPages = [
     "forgot-password.php",
     "document.php",
     "register-bus.php",
+    "history.php",
 ];
 $customerPages = [
     "index.php",

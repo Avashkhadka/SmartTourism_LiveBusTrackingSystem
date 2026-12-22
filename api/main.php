@@ -141,8 +141,16 @@ if ($_SERVER['REQUEST_METHOD'] === "GET") {
             addLocationReview($conn);
             break;
 
-        case "completeBooking":
-            completeBookingByCode($conn);
+        case "verifyPickupOtp":
+            verifyPickupOtp($conn);
+            break;
+
+        case "requestDropoffOtp":
+            requestDropoffOtp($conn);
+            break;
+
+        case "completeRideByDriver":
+            completeRideByDriver($conn);
             break;
         
         default:

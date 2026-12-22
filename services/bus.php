@@ -625,7 +625,10 @@ function getBookingStatus($conn)
         respondJson(404, "Booking not found.");
     }
 
-    unset($booking['dropoff_code']);
+    unset($booking['ride_otp']);
+    if ($booking['booking_status'] !== 'picked_up') {
+        unset($booking['dropoff_code']);
+    }
     $booking['user_coordinate'] = json_decode($booking['user_coordinate'] ?? 'null', true);
     $booking['pickup_stop'] = json_decode($booking['pickup_stop'] ?? 'null', true);
     $booking['dropoff_stop'] = json_decode($booking['dropoff_stop'] ?? 'null', true);
@@ -677,7 +680,10 @@ function getDriverBookings($conn)
     mysqli_stmt_close($stmt);
 
     foreach ($bookings as &$bk) {
-        unset($bk['ride_otp']);
+        if ($bk['booking_status'] !== 'accepted') {
+            unset($bk['ride_otp']);
+        }
+        unset($bk['dropoff_code']);
         $bk['user_coordinate'] = json_decode($bk['user_coordinate'] ?? 'null', true);
         $bk['route_stops'] = json_decode($bk['route_stops'] ?? '[]', true);
         $bk['pickup_stop'] = json_decode($bk['pickup_stop'] ?? 'null', true);
@@ -738,49 +744,24 @@ function respondBooking($conn)
 
     if ($status === "accepted") {
         $rideOtp = (string) random_int(100000, 999999);
-        $dropoffCode = null;
-
-        // Reuse the same drop-off code for all active riders on the same bus dropping at the same location
-        $codeStmt = mysqli_prepare($conn, "
-            SELECT dropoff_code
-            FROM booking
-            WHERE bus_id = ? AND location_id = ? AND booking_status = 'accepted' AND dropoff_code IS NOT NULL
-            LIMIT 1
-        ");
-        if ($codeStmt) {
-            $bId = (int) $bookingInfo['bus_id'];
-            $lId = (int) $bookingInfo['location_id'];
-            mysqli_stmt_bind_param($codeStmt, "ii", $bId, $lId);
-            mysqli_stmt_execute($codeStmt);
-            $codeRes = mysqli_stmt_get_result($codeStmt);
-            $existingCodeRow = mysqli_fetch_assoc($codeRes);
-            mysqli_stmt_close($codeStmt);
-            if (!empty($existingCodeRow['dropoff_code'])) {
-                $dropoffCode = $existingCodeRow['dropoff_code'];
-            }
-        }
-
-        if (!$dropoffCode) {
-            $dropoffCode = (string) random_int(100000, 999999);
-        }
 
         $stmt = mysqli_prepare($conn, "
             UPDATE booking bk
             INNER JOIN bus b ON bk.bus_id = b.bus_id
-            SET bk.booking_status = 'accepted', bk.ride_otp = ?, bk.dropoff_code = ?
+            SET bk.booking_status = 'accepted', bk.ride_otp = ?, bk.dropoff_code = NULL
             WHERE bk.booking_id = ? AND b.user_id = ?
         ");
         if (!$stmt) {
             respondJson(500, mysqli_error($conn));
         }
 
-        mysqli_stmt_bind_param($stmt, "ssii", $rideOtp, $dropoffCode, $bookingId, $driverUserId);
+        mysqli_stmt_bind_param($stmt, "sii", $rideOtp, $bookingId, $driverUserId);
         if (mysqli_stmt_execute($stmt)) {
             mysqli_stmt_close($stmt);
             respondJson(200, "Booking accepted successfully.", [
                 "booking_id" => $bookingId,
                 "booking_status" => "accepted",
-                "dropoff_code" => $dropoffCode
+                "ride_otp" => $rideOtp
             ]);
         } else {
             $err = mysqli_stmt_error($stmt);
@@ -817,7 +798,7 @@ function respondBooking($conn)
     }
 }
 
-function completeBookingByCode($conn)
+function verifyPickupOtp($conn)
 {
     $headers = getallheaders();
     $authHeader = $headers['Authorization'] ?? '';
@@ -827,19 +808,19 @@ function completeBookingByCode($conn)
 
     $verifyUser = checkLogin($authHeader);
     if (!$verifyUser || $verifyUser->role !== "user") {
-        respondJson(401, "Only traveler accounts can complete a ride.");
+        respondJson(401, "Only traveler accounts can verify pickup OTP.");
     }
 
     $userId = (int) $verifyUser->user_id;
     $bookingId = isset($_POST['booking_id']) ? (int) $_POST['booking_id'] : 0;
-    $code = trim((string) ($_POST['code'] ?? ''));
+    $otp = trim((string) ($_POST['otp'] ?? ''));
 
-    if ($bookingId <= 0 || $code === '') {
-        respondJson(400, "Booking ID and drop-off code are required.");
+    if ($bookingId <= 0 || $otp === '') {
+        respondJson(400, "Booking ID and pickup OTP are required.");
     }
 
     $stmt = mysqli_prepare($conn, "
-        SELECT booking_id, dropoff_code, booking_status
+        SELECT booking_id, ride_otp, booking_status
         FROM booking
         WHERE booking_id = ? AND user_id = ?
         LIMIT 1
@@ -859,17 +840,17 @@ function completeBookingByCode($conn)
     }
 
     if ($booking['booking_status'] !== 'accepted') {
-        respondJson(400, "Only active accepted rides can be completed.");
+        respondJson(400, "Booking is not awaiting pickup verification.");
     }
 
-    $expectedCode = (string) ($booking['dropoff_code'] ?? '');
-    if ($expectedCode === '' || !hash_equals($expectedCode, $code)) {
-        respondJson(400, "Invalid drop-off code. Please enter the code provided by your driver.");
+    $expectedOtp = (string) ($booking['ride_otp'] ?? '');
+    if ($expectedOtp === '' || !hash_equals($expectedOtp, $otp)) {
+        respondJson(400, "Invalid pickup OTP. Please check the OTP shown on the driver's pickup list.");
     }
 
     $updateStmt = mysqli_prepare($conn, "
         UPDATE booking
-        SET booking_status = 'completed'
+        SET booking_status = 'picked_up', picked_up_at = NOW()
         WHERE booking_id = ? AND user_id = ?
     ");
     if (!$updateStmt) {
@@ -879,7 +860,181 @@ function completeBookingByCode($conn)
     mysqli_stmt_bind_param($updateStmt, "ii", $bookingId, $userId);
     if (mysqli_stmt_execute($updateStmt)) {
         mysqli_stmt_close($updateStmt);
-        respondJson(200, "Ride completed successfully!", [
+        respondJson(200, "Pickup verified! You are now on board.", [
+            "booking_id" => $bookingId,
+            "booking_status" => "picked_up"
+        ]);
+    } else {
+        $err = mysqli_stmt_error($updateStmt);
+        mysqli_stmt_close($updateStmt);
+        respondJson(500, $err ?: "Failed to verify pickup OTP.");
+    }
+}
+
+function requestDropoffOtp($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "user") {
+        respondJson(401, "Only traveler accounts can generate a drop-off code.");
+    }
+
+    $userId = (int) $verifyUser->user_id;
+    $bookingId = isset($_POST['booking_id']) ? (int) $_POST['booking_id'] : 0;
+
+    if ($bookingId <= 0) {
+        respondJson(400, "Valid booking_id is required.");
+    }
+
+    $stmt = mysqli_prepare($conn, "
+        SELECT booking_id, bus_id, location_id, dropoff_code, booking_status
+        FROM booking
+        WHERE booking_id = ? AND user_id = ?
+        LIMIT 1
+    ");
+    if (!$stmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "ii", $bookingId, $userId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $booking = mysqli_fetch_assoc($res);
+    mysqli_stmt_close($stmt);
+
+    if (!$booking) {
+        respondJson(404, "Booking not found.");
+    }
+
+    if ($booking['booking_status'] !== 'picked_up') {
+        respondJson(400, "You must verify pickup before completing the ride.");
+    }
+
+    $dropoffCode = !empty($booking['dropoff_code']) ? $booking['dropoff_code'] : null;
+
+    if (!$dropoffCode) {
+        // Share the same drop-off code for riders on the same bus dropping at the same location
+        $sharedStmt = mysqli_prepare($conn, "
+            SELECT dropoff_code
+            FROM booking
+            WHERE bus_id = ? AND location_id = ? AND booking_status = 'picked_up' AND dropoff_code IS NOT NULL
+            LIMIT 1
+        ");
+        if ($sharedStmt) {
+            $bId = (int) $booking['bus_id'];
+            $lId = (int) $booking['location_id'];
+            mysqli_stmt_bind_param($sharedStmt, "ii", $bId, $lId);
+            mysqli_stmt_execute($sharedStmt);
+            $sharedRes = mysqli_stmt_get_result($sharedStmt);
+            $sharedRow = mysqli_fetch_assoc($sharedRes);
+            mysqli_stmt_close($sharedStmt);
+            if (!empty($sharedRow['dropoff_code'])) {
+                $dropoffCode = $sharedRow['dropoff_code'];
+            }
+        }
+    }
+
+    if (!$dropoffCode) {
+        $dropoffCode = (string) random_int(100000, 999999);
+    }
+
+    $updateStmt = mysqli_prepare($conn, "
+        UPDATE booking
+        SET dropoff_code = ?
+        WHERE booking_id = ? AND user_id = ?
+    ");
+    if (!$updateStmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($updateStmt, "sii", $dropoffCode, $bookingId, $userId);
+    if (mysqli_stmt_execute($updateStmt)) {
+        mysqli_stmt_close($updateStmt);
+        respondJson(200, "Drop-off code generated. Share this code with your driver.", [
+            "booking_id" => $bookingId,
+            "dropoff_code" => $dropoffCode
+        ]);
+    } else {
+        $err = mysqli_stmt_error($updateStmt);
+        mysqli_stmt_close($updateStmt);
+        respondJson(500, $err ?: "Failed to generate drop-off code.");
+    }
+}
+
+function completeRideByDriver($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "driver") {
+        respondJson(401, "Only drivers can complete a drop-off.");
+    }
+
+    $driverUserId = (int) $verifyUser->user_id;
+    $bookingId = isset($_POST['booking_id']) ? (int) $_POST['booking_id'] : 0;
+    $otp = trim((string) ($_POST['otp'] ?? ''));
+
+    if ($bookingId <= 0 || $otp === '') {
+        respondJson(400, "Booking ID and drop-off OTP are required.");
+    }
+
+    $stmt = mysqli_prepare($conn, "
+        SELECT bk.booking_id, bk.dropoff_code, bk.booking_status
+        FROM booking bk
+        INNER JOIN bus b ON bk.bus_id = b.bus_id
+        WHERE bk.booking_id = ? AND b.user_id = ?
+        LIMIT 1
+    ");
+    if (!$stmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($stmt, "ii", $bookingId, $driverUserId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $booking = mysqli_fetch_assoc($res);
+    mysqli_stmt_close($stmt);
+
+    if (!$booking) {
+        respondJson(404, "Booking not found.");
+    }
+
+    if ($booking['booking_status'] !== 'picked_up') {
+        respondJson(400, "Passenger is not currently on board.");
+    }
+
+    $expectedCode = (string) ($booking['dropoff_code'] ?? '');
+    if ($expectedCode === '') {
+        respondJson(400, "Passenger has not clicked Complete Ride to generate a drop-off code yet.");
+    }
+
+    if (!hash_equals($expectedCode, $otp)) {
+        respondJson(400, "Invalid drop-off OTP.");
+    }
+
+    $updateStmt = mysqli_prepare($conn, "
+        UPDATE booking bk
+        INNER JOIN bus b ON bk.bus_id = b.bus_id
+        SET bk.booking_status = 'completed', bk.dropped_at = NOW()
+        WHERE bk.booking_id = ? AND b.user_id = ?
+    ");
+    if (!$updateStmt) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    mysqli_stmt_bind_param($updateStmt, "ii", $bookingId, $driverUserId);
+    if (mysqli_stmt_execute($updateStmt)) {
+        mysqli_stmt_close($updateStmt);
+        respondJson(200, "Ride completed and stopped!", [
             "booking_id" => $bookingId,
             "booking_status" => "completed"
         ]);
@@ -982,7 +1137,10 @@ function getUserBookings($conn)
     mysqli_stmt_close($stmt);
 
     foreach ($bookings as &$bk) {
-        unset($bk['dropoff_code']);
+        unset($bk['ride_otp']);
+        if ($bk['booking_status'] !== 'picked_up') {
+            unset($bk['dropoff_code']);
+        }
         $bk['user_coordinate'] = json_decode($bk['user_coordinate'] ?? 'null', true);
         $bk['pickup_stop'] = json_decode($bk['pickup_stop'] ?? 'null', true);
         $bk['dropoff_stop'] = json_decode($bk['dropoff_stop'] ?? 'null', true);

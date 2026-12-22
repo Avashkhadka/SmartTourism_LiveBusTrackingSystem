@@ -46,10 +46,10 @@ const fetchUserBookings = async () => {
 
         const bookings = Array.isArray(data.bookings) ? data.bookings : [];
         const currentBookings = bookings.filter((b) =>
-            b.booking_status === "accepted" || b.booking_status === "pending"
+            ["accepted", "picked_up", "pending"].includes(b.booking_status)
         );
         const pastBookings = bookings.filter((b) =>
-            b.booking_status !== "accepted" && b.booking_status !== "pending"
+            !["accepted", "picked_up", "pending"].includes(b.booking_status)
         );
 
         renderActiveBookings(activeContainer, currentBookings);
@@ -78,19 +78,23 @@ const renderActiveBookings = (container, bookings) => {
     container.className = "grid sm:grid-cols-1 md:grid-cols-2 gap-4";
     container.innerHTML = bookings.map((bk) => {
         const isAccepted = bk.booking_status === "accepted";
+        const isPickedUp = bk.booking_status === "picked_up";
+        const isActive = isAccepted || isPickedUp;
         const pickupUrl = `${BASEURL}pages/user/pickup_route.php?booking_id=${encodeURIComponent(bk.booking_id)}`;
         const pickupStop = bk.pickup_stop?.name || "Nearest Bus Stop";
         const dropoffStop = bk.dropoff_stop?.name || "Destination Stop";
         const dateStr = bk.booking_date ? bk.booking_date.split(" ")[0] : "";
 
-        const statusBadge = isAccepted
-            ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-success-light text-success uppercase">Active Ride</span>`
-            : `<span class="text-xs font-bold px-3 py-1 rounded-full bg-skin color-warm uppercase">Pending Driver</span>`;
+        const statusBadge = isPickedUp
+            ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-success-light text-success uppercase">On Board</span>`
+            : isAccepted
+                ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-success-light text-success uppercase">Active Ride</span>`
+                : `<span class="text-xs font-bold px-3 py-1 rounded-full bg-skin color-warm uppercase">Pending Driver</span>`;
 
         return /*html*/`
             <article
-                class="bg-white border-gray rounded-2xl p-5 shadow-sm flex flex-col gap-4 ${isAccepted ? "cursor-pointer nav-link-item-hover active-booking-card" : ""}"
-                ${isAccepted ? `data-pickup-url="${escapeHtml(pickupUrl)}"` : ""}
+                class="bg-white border-gray rounded-2xl p-5 shadow-sm flex flex-col gap-4 ${isActive ? "cursor-pointer nav-link-item-hover active-booking-card" : ""}"
+                ${isActive ? `data-pickup-url="${escapeHtml(pickupUrl)}"` : ""}
             >
                 <div class="flex justify-between items-start gap-2">
                     <div class="flex flex-col gap-1">
@@ -118,10 +122,10 @@ const renderActiveBookings = (container, bookings) => {
                     </div>
                 </div>
 
-                ${isAccepted && bk.ride_otp ? `
+                ${isPickedUp && bk.dropoff_code ? `
                     <div class="bg-secondary-light border-gray rounded-xl px-4 py-2 flex justify-between items-center text-xs">
-                        <span class="color-gray font-medium">Ride OTP</span>
-                        <span class="font-bold text-sm color-secondary">${escapeHtml(bk.ride_otp)}</span>
+                        <span class="color-gray font-medium">Drop-off OTP (Share with Driver)</span>
+                        <span class="font-bold text-sm color-secondary">${escapeHtml(bk.dropoff_code)}</span>
                     </div>
                 ` : ""}
 
@@ -130,18 +134,20 @@ const renderActiveBookings = (container, bookings) => {
                         Driver: <strong class="text-black">${escapeHtml(bk.driver_name)}</strong> (${escapeHtml(bk.driver_phone)})
                     </span>
                     <div class="flex items-center gap-2">
-                        ${isAccepted ? `
+                        ${isActive ? `
                             <a href="${escapeHtml(pickupUrl)}"
                                 class="px-4 py-2 rounded-full bg-secondary text-white text-xs font-semibold no-underline">
-                                Open Walking Map <i class="fa-solid fa-arrow-right"></i>
+                                ${isPickedUp ? "Manage Drop-off" : "Open Walking Map"} <i class="fa-solid fa-arrow-right"></i>
                             </a>
                         ` : ""}
-                        <button
-                            type="button"
-                            data-cancel-booking-id="${bk.booking_id}"
-                            class="px-4 py-2 rounded-full border-gray bg-white text-black text-xs font-semibold cursor-pointer hover-bg-ternary">
-                            Cancel Ride
-                        </button>
+                        ${!isPickedUp ? `
+                            <button
+                                type="button"
+                                data-cancel-booking-id="${bk.booking_id}"
+                                class="px-4 py-2 rounded-full border-gray bg-white text-black text-xs font-semibold cursor-pointer hover-bg-ternary">
+                                Cancel Ride
+                            </button>
+                        ` : ""}
                     </div>
                 </div>
             </article>
