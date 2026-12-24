@@ -526,8 +526,40 @@ function createBooking($conn)
     }
 
     $routeStops = json_decode($bus['route_stops'] ?? '[]', true);
-    $pickupStop = findNearestStop($routeStops, $userLat, $userLng);
-    $dropoffStop = findNearestStop($routeStops, $location['latitude'], $location['longitude']);
+    $pickupStopIndex = isset($_POST['pickup_stop_index']) && is_numeric($_POST['pickup_stop_index'])
+        ? (int) $_POST['pickup_stop_index']
+        : null;
+    $dropoffStopIndex = isset($_POST['dropoff_stop_index']) && is_numeric($_POST['dropoff_stop_index'])
+        ? (int) $_POST['dropoff_stop_index']
+        : null;
+
+    if ($pickupStopIndex !== null && isset($routeStops[$pickupStopIndex]['lat'], $routeStops[$pickupStopIndex]['lng'])) {
+        $ps = $routeStops[$pickupStopIndex];
+        $psName = trim((string)($ps['name'] ?? ''));
+        $pickupStop = [
+            "index" => $pickupStopIndex,
+            "lat" => (float) $ps['lat'],
+            "lng" => (float) $ps['lng'],
+            "name" => $psName !== '' ? $psName : ("Stop " . ($pickupStopIndex + 1)),
+            "distance_km" => round(haversineDistanceKm($userLat, $userLng, (float) $ps['lat'], (float) $ps['lng']), 3)
+        ];
+    } else {
+        $pickupStop = findNearestStop($routeStops, $userLat, $userLng);
+    }
+
+    if ($dropoffStopIndex !== null && isset($routeStops[$dropoffStopIndex]['lat'], $routeStops[$dropoffStopIndex]['lng'])) {
+        $ds = $routeStops[$dropoffStopIndex];
+        $dsName = trim((string)($ds['name'] ?? ''));
+        $dropoffStop = [
+            "index" => $dropoffStopIndex,
+            "lat" => (float) $ds['lat'],
+            "lng" => (float) $ds['lng'],
+            "name" => $dsName !== '' ? $dsName : ("Stop " . ($dropoffStopIndex + 1)),
+            "distance_km" => round(haversineDistanceKm((float) $location['latitude'], (float) $location['longitude'], (float) $ds['lat'], (float) $ds['lng']), 3)
+        ];
+    } else {
+        $dropoffStop = findNearestStop($routeStops, $location['latitude'], $location['longitude']);
+    }
 
     if ($fare <= 0) {
         $distKm = haversineDistanceKm($userLat, $userLng, (float) $location['latitude'], (float) $location['longitude']);
