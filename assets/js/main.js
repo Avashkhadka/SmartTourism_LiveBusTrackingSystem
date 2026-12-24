@@ -8,6 +8,7 @@ import { loadDiscoverpage } from "./discoverPage.js";
 import { LoadDriverApproval } from "./driver-approvals.js";
 import { LoadDriverDashboard } from "./driverDashboard.js";
 import { LoadDriverHistory } from "./driverHistory.js";
+import { LoadDriverRoute } from "./driverRoute.js";
 import { loadDriverDocumentation } from "./driverdocument.js";
 import { LoadDriversSignUp } from "./drivers-sign-up.js";
 import { LoadIntersectionObserver } from "./intersectionObserver.js";
@@ -30,6 +31,7 @@ document.addEventListener("DOMContentLoaded", () => {
     LoadLoationApproval();
     LoadDriverDashboard()
     LoadDriverHistory()
+    LoadDriverRoute()
     loadDriverDocumentation()
     LoadDriverApproval();
     LoadRegisterBus();

@@ -22,6 +22,8 @@ class DriverDashboard {
         this.lastLng = null;
         this.bookingPollTimer = null;
         this.bookings = [];
+        this.direction = localStorage.getItem("driverRouteDirection") === "coming" ? "coming" : "going";
+        this.directionToggleGroup = document.getElementById("direction-toggle-group");
     }
 
     async init() {
@@ -30,10 +32,12 @@ class DriverDashboard {
         this.renderDriverCard();
         AddText("#head-card-driver-0", "Offline");
         AddText("#head-card-driver-1", "No Active Stop");
+        this.updateDirectionUI();
 
         try {
             let res = await this.fetchBusByDriver();
             this.busData = res.data?.[0] || null;
+            this.updateRouteDirectionLabels();
 
             this.socket = new WebSocket(SOCKETPATH);
 
@@ -43,6 +47,12 @@ class DriverDashboard {
             };
 
             this.dashboardControls.addEventListener("click", (e) => {
+                const dirBtn = e.target.closest("button[data-direction]");
+                if (dirBtn) {
+                    this.setDirection(dirBtn.dataset.direction);
+                    return;
+                }
+
                 if (!this.busData) {
                     Toast("No bus assigned to this driver or Document is Pending", "Error");
                     return;
@@ -401,6 +411,66 @@ class DriverDashboard {
     }
 
 
+    setDirection(direction) {
+        if (direction !== "going" && direction !== "coming") return;
+        this.direction = direction;
+        localStorage.setItem("driverRouteDirection", direction);
+        this.updateDirectionUI();
+
+        if (this.watchId !== null && this.lastLat !== null && this.lastLng !== null && this.busData) {
+            this.sendLocation(this.lastLat, this.lastLng, "Active");
+        }
+        Toast(`Route direction set to ${direction === "going" ? "Going" : "Coming"}`, "Success");
+    }
+
+    updateRouteDirectionLabels() {
+        const busLabel = document.getElementById("DriverBusLabel");
+        if (busLabel && this.busData) {
+            busLabel.textContent = this.busData.bus_number || `BUS-${this.busData.bus_id}`;
+        }
+
+        const stops = Array.isArray(this.busData?.route_stops) ? this.busData.route_stops : [];
+        const firstStop = stops[0]?.name || "Start";
+        const lastStop = stops[stops.length - 1]?.name || "End";
+
+        const goingBtn = this.directionToggleGroup?.querySelector('button[data-direction="going"]');
+        const comingBtn = this.directionToggleGroup?.querySelector('button[data-direction="coming"]');
+
+        if (goingBtn && stops.length >= 2) {
+            goingBtn.textContent = `Going (${firstStop} → ${lastStop})`;
+        }
+        if (comingBtn && stops.length >= 2) {
+            comingBtn.textContent = `Coming (${lastStop} → ${firstStop})`;
+        }
+
+        this.updateDirectionUI();
+    }
+
+    updateDirectionUI() {
+        const dirLabel = document.getElementById("DriverDirectionLabel");
+        const stops = Array.isArray(this.busData?.route_stops) ? this.busData.route_stops : [];
+        const firstStop = stops[0]?.name || "";
+        const lastStop = stops[stops.length - 1]?.name || "";
+
+        if (dirLabel) {
+            if (stops.length >= 2) {
+                dirLabel.textContent = this.direction === "going"
+                    ? `GOING (${firstStop} → ${lastStop})`
+                    : `COMING (${lastStop} → ${firstStop})`;
+            } else {
+                dirLabel.textContent = this.direction.toUpperCase();
+            }
+        }
+
+        this.directionToggleGroup?.querySelectorAll("button[data-direction]").forEach((btn) => {
+            const isActive = btn.dataset.direction === this.direction;
+            btn.classList.toggle("bg-secondary", isActive);
+            btn.classList.toggle("text-white", isActive);
+            btn.classList.toggle("bg-transparent", !isActive);
+            btn.classList.toggle("text-black", !isActive);
+        });
+    }
+
     sendLocation(lat, lng, status) {
         if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
             Toast("WebSocket is not connected", "Error");
@@ -412,6 +482,7 @@ class DriverDashboard {
             lat,
             lng,
             status: status,
+            direction: this.direction,
         };
 
         this.socket.send(JSON.stringify(data));

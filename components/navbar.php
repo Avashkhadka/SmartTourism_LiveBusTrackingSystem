@@ -38,6 +38,8 @@ function RenderNavbar($activetab = "")
                         href='<?php echo BASEURL ?>pages/driver/document.php'>Documents</a>
                     <a class="no-underline nav-link <?php echo $activetab == "registerBus" ? "active-link shadow" : "color-ternary" ?> "
                         href='<?php echo BASEURL ?>pages/driver/register-bus.php'>Register Bus</a>
+                    <a class="no-underline nav-link <?php echo $activetab == "driverRoute" ? "active-link shadow" : "color-ternary" ?> "
+                        href='<?php echo BASEURL ?>pages/driver/route.php'>My Route</a>
                     <a class="no-underline nav-link <?php echo $activetab == "driverHistory" ? "active-link shadow" : "color-ternary" ?> "
                         href='<?php echo BASEURL ?>pages/driver/history.php'>History</a>
 
@@ -151,6 +153,8 @@ function RenderNavbar($activetab = "")
                                 href='<?php echo BASEURL ?>pages/driver/document.php'>Documents</a>
                             <a class="no-underline nav-link <?php echo $activetab == "registerBus" ? "active-link shadow" : "color-ternary" ?> "
                                 href='<?php echo BASEURL ?>pages/driver/register-bus.php'>Register Bus</a>
+                            <a class="no-underline nav-link <?php echo $activetab == "driverRoute" ? "active-link shadow" : "color-ternary" ?> "
+                                href='<?php echo BASEURL ?>pages/driver/route.php'>My Route</a>
                             <a class="no-underline nav-link <?php echo $activetab == "driverHistory" ? "active-link shadow" : "color-ternary" ?> "
                                 href='<?php echo BASEURL ?>pages/driver/history.php'>History</a>
 

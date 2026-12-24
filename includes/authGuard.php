@@ -19,6 +19,7 @@ $driverPages = [
     "document.php",
     "register-bus.php",
     "history.php",
+    "route.php",
 ];
 $customerPages = [
     "index.php",

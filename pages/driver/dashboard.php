@@ -22,7 +22,7 @@
                             <span class="absolute  w-4 z-2 h-4 bg-secondary opacity-10 rounded-full"></span>
                         </span>
                         <div class="discover-title-sub ">
-                            <p class="text-gray-500"><span id="DriverStatus" class="text-black">ON PAUSE</span> - <span>BUS B -101</span>
+                            <p class="text-gray-500"><span id="DriverStatus" class="text-black">ON PAUSE</span> - <span id="DriverBusLabel">BUS</span> · <span id="DriverDirectionLabel" class="color-secondary font-semibold">GOING</span>
                             </p>
 
                         </div>
@@ -35,7 +35,20 @@
                         <span>★ 5</span>
                     </div>
                 </div>
-                <div class="gap-2 main-control-dashboard justify-end" id="dashboard-control">
+                <div class="gap-2 main-control-dashboard justify-end items-center flex-wrap" id="dashboard-control">
+
+                    <div class="flex items-center border border-gray-400 border-solid rounded-full p-1 bg-white" id="direction-toggle-group">
+                        <button type="button" data-direction="going"
+                            class="direction-btn py-1 px-3 rounded-full border-none bg-secondary text-white text-xs font-semibold cursor-pointer"
+                            style="text-wrap: nowrap;">
+                            Going
+                        </button>
+                        <button type="button" data-direction="coming"
+                            class="direction-btn py-1 px-3 rounded-full border-none bg-transparent text-black text-xs font-semibold cursor-pointer"
+                            style="text-wrap: nowrap;">
+                            Coming
+                        </button>
+                    </div>
 
                     <button
                         class="no-underline w-fit text-gray-800 border font-semibold border-gray-400 py-2 px-3  border-solid rounded-full nav-link-item-hover hover-bg-ternary bg-body  font-medium  "
