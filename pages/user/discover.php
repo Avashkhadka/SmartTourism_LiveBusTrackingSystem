@@ -66,6 +66,7 @@
                     </div>
 
                 </div>
+                <div id="discover-pagination" class="flex justify-center items-center gap-2 mt-8 flex-wrap"></div>
         </section>
         <?php Footer() ?>
     </div>

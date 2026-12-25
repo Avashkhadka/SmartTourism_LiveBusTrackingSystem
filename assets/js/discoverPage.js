@@ -18,11 +18,15 @@ const discoverState = {
     category: "All",
     search: "",
     sortBy: "",
+    currentPage: 1,
+    perPage: 3,
 };
+
 
 export const loadDiscoverpage = () => {
     if (discoverContainer) {
         bindDiscoverFilters();
+        bindPagination();
         bindFavoriteDelegation();
         fetchLocationData();
     }
@@ -51,11 +55,13 @@ const bindDiscoverFilters = () => {
 
     searchBox?.addEventListener("input", (e) => {
         discoverState.search = e.target.value.trim().toLowerCase();
+        discoverState.currentPage = 1;
         renderFilteredLocations();
     });
 
     sortSelect?.addEventListener("change", (e) => {
         discoverState.sortBy = e.target.value;
+        discoverState.currentPage = 1;
         renderFilteredLocations();
     });
 
@@ -64,12 +70,30 @@ const bindDiscoverFilters = () => {
         if (!pill) return;
 
         discoverState.category = pill.textContent.trim();
+        discoverState.currentPage = 1;
 
         categoryContainer.querySelectorAll(".search-category").forEach((el) => {
             el.classList.toggle("active-category", el === pill);
         });
 
         renderFilteredLocations();
+    });
+};
+
+const bindPagination = () => {
+    const paginationElem = document.getElementById("discover-pagination");
+    if (!paginationElem) return;
+
+    paginationElem.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-page]");
+        if (!btn || btn.disabled) return;
+
+        const targetPage = Number(btn.dataset.page);
+        if (!Number.isFinite(targetPage) || targetPage === discoverState.currentPage) return;
+
+        discoverState.currentPage = targetPage;
+        renderFilteredLocations();
+        discoverCardContainer?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 };
 
@@ -192,18 +216,73 @@ const renderFilteredLocations = () => {
                 No places match your filter.
             </div>
         `;
+        renderPagination(0, 1);
         return;
     }
 
+    const totalPages = Math.max(1, Math.ceil(filtered.length / discoverState.perPage));
+    discoverState.currentPage = Math.min(Math.max(1, discoverState.currentPage), totalPages);
+    const startIdx = (discoverState.currentPage - 1) * discoverState.perPage;
+    const pageItems = filtered.slice(startIdx, startIdx + discoverState.perPage);
+
     discoverCardContainer.style.display = "grid";
-    discoverCardContainer.innerHTML = filtered
+    discoverCardContainer.innerHTML = pageItems
         .map((location) => {
             const isSaved = discoverState.savedIds.has(String(location.location_id));
             return Card(location, isSaved, discoverState.userCoords);
         })
         .join("");
 
+    renderPagination(filtered.length, totalPages);
     LoadIntersectionObserver();
+};
+
+const renderPagination = (totalItems, totalPages) => {
+    const paginationElem = document.getElementById("discover-pagination");
+    if (!paginationElem) return;
+
+    if (totalItems <= discoverState.perPage || totalPages <= 1) {
+        paginationElem.innerHTML = "";
+        return;
+    }
+
+    const current = discoverState.currentPage;
+    const prevDisabled = current <= 1;
+    const nextDisabled = current >= totalPages;
+
+    let html = `
+        <button
+            type="button"
+            data-page="${current - 1}"
+            ${prevDisabled ? "disabled" : ""}
+            class="px-4 py-2 rounded-full border-gray bg-white text-black text-xs font-semibold ${prevDisabled ? "opacity-50" : "cursor-pointer hover-bg-ternary"}">
+            Prev
+        </button>
+    `;
+
+    for (let page = 1; page <= totalPages; page++) {
+        const isActive = page === current;
+        html += `
+            <button
+                type="button"
+                data-page="${page}"
+                class="h-6 w-6 rounded-full text-xs font-bold cursor-pointer ${isActive ? "bg-secondary text-white border-none" : "bg-white text-black border-gray hover-bg-ternary"}">
+                ${page}
+            </button>
+        `;
+    }
+
+    html += `
+        <button
+            type="button"
+            data-page="${current + 1}"
+            ${nextDisabled ? "disabled" : ""}
+            class="px-4 py-2 rounded-full border-gray bg-white text-black text-xs font-semibold ${nextDisabled ? "opacity-50" : "cursor-pointer hover-bg-ternary"}">
+            Next
+        </button>
+    `;
+
+    paginationElem.innerHTML = html;
 };
 
 const fetchLocationData = async () => {
