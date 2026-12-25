@@ -44,6 +44,7 @@ $adminPages = [
     "forgot-password.php",
     "route_builder.php",
     "bus_request.php",
+    "bookings_history.php",
 ];
 
 if (isset($_SESSION['isLogged_in']) and $_SESSION['isLogged_in'] == true) {

@@ -1,5 +1,6 @@
 
 import { LoadFunction } from "./adminDashboard.js";
+import { LoadAdminBookings } from "./adminBookings.js";
 import { LoadAuthHandler } from "./auth.js";
 import { LoadBusBooking } from "./book_bus.js";
 import { LoadBusApproval } from "./bus_request.js";
@@ -39,6 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
     LoadBusApproval();
     LoadBusBooking();
     LoadFunction();
+    LoadAdminBookings();
     HandleOtp()
     LoadProfile();
     LoadPickupRoute();

@@ -11,10 +11,199 @@ const discoverCardContainer = document.querySelector(
     ".discover_card_container"
 );
 
+const discoverState = {
+    places: [],
+    savedIds: new Set(),
+    userCoords: null,
+    category: "All",
+    search: "",
+    sortBy: "",
+};
+
 export const loadDiscoverpage = () => {
     if (discoverContainer) {
+        bindDiscoverFilters();
+        bindFavoriteDelegation();
         fetchLocationData();
     }
+};
+
+const normalizeCategory = (value) => {
+    const clean = String(value || "").trim().toLowerCase();
+    if (clean === "temples") return "temple";
+    if (clean === "lakes") return "lake";
+    return clean;
+};
+
+const parseVibeText = (vibe) => {
+    try {
+        const arr = Array.isArray(vibe) ? vibe : JSON.parse(vibe || "[]");
+        return Array.isArray(arr) ? arr.join(" ") : "";
+    } catch {
+        return String(vibe || "");
+    }
+};
+
+const bindDiscoverFilters = () => {
+    const searchBox = document.getElementById("search_box");
+    const sortSelect = document.getElementById("search-select");
+    const categoryContainer = document.getElementById("discover-category-filters");
+
+    searchBox?.addEventListener("input", (e) => {
+        discoverState.search = e.target.value.trim().toLowerCase();
+        renderFilteredLocations();
+    });
+
+    sortSelect?.addEventListener("change", (e) => {
+        discoverState.sortBy = e.target.value;
+        renderFilteredLocations();
+    });
+
+    categoryContainer?.addEventListener("click", (e) => {
+        const pill = e.target.closest(".search-category");
+        if (!pill) return;
+
+        discoverState.category = pill.textContent.trim();
+
+        categoryContainer.querySelectorAll(".search-category").forEach((el) => {
+            el.classList.toggle("active-category", el === pill);
+        });
+
+        renderFilteredLocations();
+    });
+};
+
+const bindFavoriteDelegation = () => {
+    if (!discoverCardContainer) return;
+
+    discoverCardContainer.addEventListener("click", async (event) => {
+        const targetBtn = event.target.closest(".fav-svg-container");
+        if (!targetBtn) return;
+
+        const article = targetBtn.closest("article");
+        if (!article || targetBtn.dataset.loading === "true") return;
+
+        const locationId = article.dataset.locationId;
+        targetBtn.dataset.loading = "true";
+
+        try {
+            const formData = new FormData();
+            formData.append("action", "toggleSavedPlace");
+            formData.append("location_id", locationId);
+
+            const res = await fetch(`${BASEURL}api/main.php`, {
+                method: "POST",
+                headers: {
+                    Authorization: localStorage.getItem("jwtToken") || "",
+                },
+                body: formData,
+            });
+
+            if (res.status === 401) {
+                Toast("Please login again to save places.", "Error");
+                return;
+            }
+
+            const data = await res.json();
+            if (data.status === 200) {
+                const isSaved = Boolean(data.saved);
+                targetBtn.classList.toggle("active", isSaved);
+                if (isSaved) {
+                    discoverState.savedIds.add(String(locationId));
+                } else {
+                    discoverState.savedIds.delete(String(locationId));
+                }
+                Toast(data.message, "Success");
+            } else {
+                Toast(data.message || "Failed to update saved place.", "Error");
+            }
+        } catch (err) {
+            console.error("Failed to toggle saved place:", err);
+            Toast("Something went wrong.", "Error");
+        } finally {
+            delete targetBtn.dataset.loading;
+        }
+    });
+};
+
+const renderFilteredLocations = () => {
+    if (!discoverCardContainer) return;
+
+    const selectedCat = normalizeCategory(discoverState.category);
+    const query = discoverState.search;
+
+    let filtered = discoverState.places.filter((location) => {
+        if (location.distance >= 30) return false;
+
+        if (selectedCat && selectedCat !== "all") {
+            const locCat = normalizeCategory(location.place_category);
+            if (locCat !== selectedCat) return false;
+        }
+
+        if (query) {
+            const haystack = [
+                location.place_name,
+                location.place_category,
+                location.short_pitch,
+                location.city_region,
+                location.nearest_landmark,
+                parseVibeText(location.vibe),
+            ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+
+            if (!haystack.includes(query)) return false;
+        }
+
+        return true;
+    });
+
+    if (discoverState.sortBy === "Nearest First") {
+        filtered = [...filtered].sort((a, b) => a.distance - b.distance);
+    } else if (discoverState.sortBy === "Highest Rated") {
+        filtered = [...filtered].sort((a, b) => {
+            const ratingDiff = Number(b.average_rating || 0) - Number(a.average_rating || 0);
+            if (ratingDiff !== 0) return ratingDiff;
+            const reviewDiff = Number(b.total_reviews || 0) - Number(a.total_reviews || 0);
+            if (reviewDiff !== 0) return reviewDiff;
+            return a.distance - b.distance;
+        });
+    } else {
+        // Default "Popular": highest review count & rating, then nearest
+        filtered = [...filtered].sort((a, b) => {
+            const reviewDiff = Number(b.total_reviews || 0) - Number(a.total_reviews || 0);
+            if (reviewDiff !== 0) return reviewDiff;
+            const ratingDiff = Number(b.average_rating || 0) - Number(a.average_rating || 0);
+            if (ratingDiff !== 0) return ratingDiff;
+            return a.distance - b.distance;
+        });
+    }
+
+    const placesCountElem = document.getElementById("discover-places-count");
+    if (placesCountElem) {
+        placesCountElem.textContent = `${filtered.length} ${filtered.length === 1 ? "Place" : "Places"}`;
+    }
+
+    if (filtered.length === 0) {
+        discoverCardContainer.style.display = "flex";
+        discoverCardContainer.innerHTML = `
+            <div class="w-full p-16 text-black rounded-lg text-lg text-center border-gray bg-white">
+                No places match your filter.
+            </div>
+        `;
+        return;
+    }
+
+    discoverCardContainer.style.display = "grid";
+    discoverCardContainer.innerHTML = filtered
+        .map((location) => {
+            const isSaved = discoverState.savedIds.has(String(location.location_id));
+            return Card(location, isSaved, discoverState.userCoords);
+        })
+        .join("");
+
+    LoadIntersectionObserver();
 };
 
 const fetchLocationData = async () => {
@@ -27,7 +216,7 @@ const fetchLocationData = async () => {
             JSON.parse(localStorage.getItem("locationData")) || [];
         let lastUpdatedTime = parseInt(sessionStorage.getItem("lastUpdatedTime")) || 0;
         let buff = parseInt((new Date().getTime() - lastUpdatedTime) / (1000 * 60));
-        let isNewLocation = false
+        let isNewLocation = false;
         const missingRatingCache = Array.isArray(locationData) && locationData.some((item) => item.average_rating === undefined);
         if (locationData.length === 0 || buff >= 15 || missingRatingCache) {
             const res = await fetch(
@@ -40,7 +229,6 @@ const fetchLocationData = async () => {
                     },
                 }
             );
-            console.log(res)
             if (res.status === 401) {
                 Toast(res.statusText, "Error");
 
@@ -62,19 +250,16 @@ const fetchLocationData = async () => {
                 "locationData",
                 JSON.stringify(locationData.location)
             );
-            console.log(locationData)
             sessionStorage.setItem(
                 "lastUpdatedTime",
                 new Date().getTime()
             );
-            isNewLocation = true
-            console.log(isNewLocation)
+            isNewLocation = true;
         }
-
 
         const locations = Array.isArray(locationData)
             ? locationData
-            : locationData.location || [];;
+            : locationData.location || [];
 
         if (!locations.length) {
             discoverCardContainer.innerHTML = `
@@ -82,139 +267,53 @@ const fetchLocationData = async () => {
                     No locations found.
                 </div>
             `;
-  
             return;
         }
 
         try {
             const { latitude, longitude } = await getUserLocation();
             updateUserLocationBadge(latitude, longitude);
-            try {
 
-                const locationArr = locations
-                    .map((location) => ({
-                        ...location,
-                        distance: calculateDistance(
-                            latitude,
-                            longitude,
-                            Number(location.latitude),
-                            Number(location.longitude)
-                        ),
-                    }))
-                    .sort((a, b) => a.distance - b.distance);
+            const locationArr = locations
+                .map((location) => ({
+                    ...location,
+                    distance: calculateDistance(
+                        latitude,
+                        longitude,
+                        Number(location.latitude),
+                        Number(location.longitude)
+                    ),
+                }))
+                .sort((a, b) => a.distance - b.distance);
 
-                if (isNewLocation) {
-                    localStorage.setItem(
-                        "locationData",
-                        JSON.stringify(locationArr)
-                    );
-                }
-
-                const savedIds = await fetchSavedLocationIds();
-
-                let html = "";
-                let visibleCount = 0;
-
-                locationArr.forEach((location) => {
-                    if (location.distance >= 30) return;
-                    visibleCount += 1;
-                    const isSaved = savedIds.has(String(location.location_id));
-                    html += Card(location, isSaved, { latitude, longitude });
-                });
-
-                const placesCountElem = document.getElementById("discover-places-count");
-                if (placesCountElem) {
-                    placesCountElem.textContent = `${visibleCount} ${visibleCount === 1 ? "Place" : "Places"}`;
-                }
-
-                discoverCardContainer.style.display = "grid";
-                discoverCardContainer.innerHTML = html;
-
-
-                // Add favorite listeners AFTER DOM is created
-                const favButtons = document.querySelectorAll(
-                    ".fav-svg-container"
+            if (isNewLocation) {
+                localStorage.setItem(
+                    "locationData",
+                    JSON.stringify(locationArr)
                 );
-
-                favButtons.forEach((button) => {
-                    button.addEventListener("click", async (event) => {
-                        const targetBtn = event.currentTarget;
-                        const article = targetBtn.closest("article");
-
-                        if (!article || targetBtn.dataset.loading === "true") return;
-
-                        const locationId = article.dataset.locationId;
-                        targetBtn.dataset.loading = "true";
-
-                        try {
-                            const formData = new FormData();
-                            formData.append("action", "toggleSavedPlace");
-                            formData.append("location_id", locationId);
-
-                            const res = await fetch(`${BASEURL}api/main.php`, {
-                                method: "POST",
-                                headers: {
-                                    Authorization: localStorage.getItem("jwtToken") || "",
-                                },
-                                body: formData,
-                            });
-
-                            if (res.status === 401) {
-                                Toast("Please login again to save places.", "Error");
-                                return;
-                            }
-
-                            const data = await res.json();
-                            if (data.status === 200) {
-                                targetBtn.classList.toggle("active", Boolean(data.saved));
-                                Toast(data.message, "Success");
-                            } else {
-                                Toast(data.message || "Failed to update saved place.", "Error");
-                            }
-                        } catch (err) {
-                            console.error("Failed to toggle saved place:", err);
-                            Toast("Something went wrong.", "Error");
-                        } finally {
-                            delete targetBtn.dataset.loading;
-                        }
-                    });
-                });
-
-                // Run AFTER cards are inserted
-                LoadIntersectionObserver();
-            } catch (error) {
-                discoverCardContainer.style.display = "flex";
-
-                discoverCardContainer.innerHTML = `
-                    <div class="w-full p-16 text-black rounded-lg text-lg text-center border-gray">
-                        Something went wrong
-                    </div>
-                `;
-
-                console.error("Geolocation error:", error);
             }
 
+            discoverState.userCoords = { latitude, longitude };
+            discoverState.places = locationArr;
+            discoverState.savedIds = await fetchSavedLocationIds();
+
+            renderFilteredLocations();
         } catch (error) {
             discoverCardContainer.style.display = "flex";
-
             discoverCardContainer.innerHTML = `
-                    <div class="w-full p-16 text-black rounded-lg text-lg text-center border-gray">
-                        Please allow permission to access your location...
-                    </div>
-                `;
-
+                <div class="w-full p-16 text-black rounded-lg text-lg text-center border-gray">
+                    Please allow permission to access your location...
+                </div>
+            `;
             console.error("Geolocation error:", error);
         }
-
     } catch (err) {
         discoverCardContainer.style.display = "flex";
-
         discoverCardContainer.innerHTML = `
             <div class="w-full p-16 text-black rounded-lg text-lg text-center border-gray">
                 Failed to load data...
             </div>
         `;
-
         console.error(err);
     }
 };

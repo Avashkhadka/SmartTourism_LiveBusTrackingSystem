@@ -36,14 +36,14 @@
                     <input type="text" id="search_box" class=" stop_hover bg-white text-sm border-none w-full "
                         placeholder=" Search places, categories or moods...">
                 </div>
-                <div class="flex flex-wrap gap-2 justify-center items-center ">
-                    <div class="border-gray search-category active-category rounded-full h-10 curser-pointer">All</div>
-                    <div class="border-gray search-category rounded-full h-10 curser-pointer">Temples</div>
-                    <div class="border-gray search-category rounded-full h-10 curser-pointer">Nature</div>
-                    <div class="border-gray search-category rounded-full h-10 curser-pointer">Food</div>
-                    <div class="border-gray search-category rounded-full h-10 curser-pointer">Adventure</div>
-                    <div class="border-gray search-category rounded-full h-10 curser-pointer">Historical</div>
-                    <div class="border-gray search-category rounded-full h-10 curser-pointer">Lakes</div>
+                <div class="flex flex-wrap gap-2 justify-center items-center" id="discover-category-filters">
+                    <div class="border-gray search-category active-category rounded-full h-10 cursor-pointer">All</div>
+                    <div class="border-gray search-category rounded-full h-10 cursor-pointer">Temples</div>
+                    <div class="border-gray search-category rounded-full h-10 cursor-pointer">Nature</div>
+                    <div class="border-gray search-category rounded-full h-10 cursor-pointer">Food</div>
+                    <div class="border-gray search-category rounded-full h-10 cursor-pointer">Adventure</div>
+                    <div class="border-gray search-category rounded-full h-10 cursor-pointer">Historical</div>
+                    <div class="border-gray search-category rounded-full h-10 cursor-pointer">Lakes</div>
                 </div>
                 <select name="search-select" id="search-select"
                     class="overflow-hidden py-4 text-sm h-full stop_hover border-gray px-2 rounded-lg ">
@@ -53,16 +53,9 @@
                 </select>
             </div>
             <div class="my-4">
-                <div class="flex w-full justify-between items-center flex-wrap gap-2 mb-4">
+                <div class="flex w-full justify-end items-center flex-wrap gap-2 mb-4">
 
-                    <div class="flex items-center gap-3 flex-wrap">
-                        <span id="discover-places-count" class="color-gray text-sm">0 Places</span>
-                        <span id="user-current-location"
-                            class="text-xs font-medium px-3 py-1 rounded-full bg-white border-gray color-gray flex items-center gap-1">
-                            <i class="fa-solid fa-location-crosshairs color-secondary"></i>
-                            <span>Detecting location...</span>
-                        </span>
-                    </div>
+                    
                     <a class="border-gray py-2 bg-white px-4 text-sm rounded-full curser-pointer no-underline text-black font-medium"
                         href="live-map.php">Switch to map view</a>
 

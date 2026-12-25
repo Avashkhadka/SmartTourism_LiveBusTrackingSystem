@@ -18,8 +18,9 @@
         display: flex;
         justify-content: center;
         align-items: center;
-        padding: 6px;
+        padding: 6px 12px;
         font-size: 12.5px;
+        cursor: pointer;
     }
     > div:last-child {
         display: flex;

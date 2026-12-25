@@ -1182,4 +1182,57 @@ function getUserBookings($conn)
         "bookings" => $bookings
     ]);
 }
+
+function getAllBookings($conn)
+{
+    $headers = getallheaders();
+    $authHeader = $headers['Authorization'] ?? '';
+    if (!$authHeader) {
+        respondJson(401, "Authorization required");
+    }
+
+    $verifyUser = checkLogin($authHeader);
+    if (!$verifyUser || $verifyUser->role !== "admin") {
+        respondJson(401, "Only admins can view all bookings history.");
+    }
+
+    $sql = "
+        SELECT
+            bk.*,
+            pu.name AS passenger_name,
+            pu.phone AS passenger_phone,
+            pu.email AS passenger_email,
+            b.bus_number,
+            b.vehicle_type,
+            du.name AS driver_name,
+            du.phone AS driver_phone,
+            r.route_name,
+            l.place_name,
+            l.city_region
+        FROM booking bk
+        INNER JOIN users pu ON bk.user_id = pu.user_id
+        INNER JOIN bus b ON bk.bus_id = b.bus_id
+        INNER JOIN users du ON b.user_id = du.user_id
+        LEFT JOIN route r ON b.route_id = r.route_id
+        INNER JOIN location l ON bk.location_id = l.location_id
+        ORDER BY bk.booking_id DESC
+    ";
+
+    $res = mysqli_query($conn, $sql);
+    if (!$res) {
+        respondJson(500, mysqli_error($conn));
+    }
+
+    $bookings = $res->fetch_all(MYSQLI_ASSOC);
+    foreach ($bookings as &$bk) {
+        unset($bk['ride_otp'], $bk['dropoff_code']);
+        $bk['user_coordinate'] = json_decode($bk['user_coordinate'] ?? 'null', true);
+        $bk['pickup_stop'] = json_decode($bk['pickup_stop'] ?? 'null', true);
+        $bk['dropoff_stop'] = json_decode($bk['dropoff_stop'] ?? 'null', true);
+    }
+
+    respondJson(200, "All bookings fetched successfully.", [
+        "bookings" => $bookings
+    ]);
+}
 ?>

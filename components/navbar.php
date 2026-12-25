@@ -54,6 +54,8 @@ function RenderNavbar($activetab = "")
                             href='<?php echo BASEURL ?>pages/admin/route_builder.php'>Route Builder</a>
                         <a class="no-underline nav-link <?php echo $activetab == "busApproval" ? "active-link shadow" : "color-ternary" ?> "
                             href='<?php echo BASEURL ?>pages/admin/bus_request.php'>Bus Request</a>
+                        <a class="no-underline nav-link <?php echo $activetab == "adminBookings" ? "active-link shadow" : "color-ternary" ?> "
+                            href='<?php echo BASEURL ?>pages/admin/bookings_history.php'>Bookings</a>
             <?php } ?>
         </div>
         <?php
@@ -169,6 +171,8 @@ function RenderNavbar($activetab = "")
                                     href='
                     <?php echo BASEURL ?>pages/admin/approval.php'>Approvals
                                 </a>
+                                <a class="no-underline nav-link <?php echo $activetab == "adminBookings" ? "active-link shadow" : "color-ternary" ?> "
+                                    href='<?php echo BASEURL ?>pages/admin/bookings_history.php'>Bookings</a>
                     <?php } ?>
                 </div>
                 <?php

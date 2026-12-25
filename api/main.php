@@ -95,6 +95,10 @@ if ($_SERVER['REQUEST_METHOD'] === "GET") {
             getLocationReviews($conn);
             break;
 
+        case "getAllBookings":
+            getAllBookings($conn);
+            break;
+
         default:
             echo json_encode([
                 "status" => 400,
