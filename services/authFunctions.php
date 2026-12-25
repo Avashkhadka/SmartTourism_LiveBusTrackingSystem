@@ -159,6 +159,13 @@ function handleDrSignIn($data, $conn)
     $email = $data['email'];
     $phone = $data['phone'];
     $password = password_hash($data['password'], PASSWORD_DEFAULT);
+    $issueDate = $data['license_issue_date'] ?? '';
+    $expiryDate = $data['license_expiry_date'] ?? '';
+
+    if (!$issueDate || !$expiryDate || strtotime($expiryDate) <= strtotime($issueDate)) {
+        respondJson(400, "License expiry date must be greater than issue date.");
+        return;
+    }
 
     if (count(getUser("email", $email, $conn)) > 0) {
         http_response_code(409);

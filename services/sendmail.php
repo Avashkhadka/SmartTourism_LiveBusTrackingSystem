@@ -21,7 +21,7 @@ try {
     $mail->Port = PORT;
 
     //Recipients
-    $mail->setFrom('avash2063@gmail.com', 'My Ecommerce Website');
+    $mail->setFrom('avash2063@gmail.com', 'Khoja');
     $mail->addAddress('avash2063@gmail.com', 'Avash kahdak');     //Add a recipient
     // $mail->addAddress('ellen@example.com');               //Name is optional
     $mail->addReplyTo('avash2063@gmail.com', 'Information');

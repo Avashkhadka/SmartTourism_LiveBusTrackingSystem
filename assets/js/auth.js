@@ -118,6 +118,15 @@ const handleDrSignUp = async (drSignInForm, e) => {
         Toast("Password doesn't Match. Please try again", "Error");
         error = true;
     }
+
+    if (license_issue_date && license_expiry_date) {
+        const issueDate = new Date(license_issue_date);
+        const expiryDate = new Date(license_expiry_date);
+        if (expiryDate <= issueDate) {
+            Toast("License expiry date must be greater than issue date.", "Error");
+            error = true;
+        }
+    }
     if (error) return;
     Toast("Please wait...", "Success");
     handleLoading(true);
@@ -146,7 +155,8 @@ const handleDrSignUp = async (drSignInForm, e) => {
             handleLoading(false);
         }
         else {
-            console.log("something else");
+            Toast(`${data.message || "Something went wrong"}`, "Error");
+            handleLoading(false);
         }
     } catch (err) {
         Toast("Something went wrong", "Error");

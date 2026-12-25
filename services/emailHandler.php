@@ -25,7 +25,7 @@ class EmailHandler
         $this->mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
         $this->mail->Port = PORT;
 
-        $this->mail->setFrom(HOST_USER, 'My Ecommerce Website');
+        $this->mail->setFrom(HOST_USER, 'Khoja');
         $this->mail->isHTML(true);
     }
 
