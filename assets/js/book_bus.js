@@ -21,6 +21,8 @@ class BusBooking {
         this.est_fare = params.get("est_fare");
         this.entry_fee = params.get("entry_fee");
         this.how_to_reach = params.get("how_to_reach");
+        this.urlUserLat = parseFloat(params.get("user_lat"));
+        this.urlUserLng = parseFloat(params.get("user_lng"));
 
         AddText("#busEstEntryFeesl", this.entry_fee);
         AddText("#busETAsl", ` ${this.eta} min`);
@@ -46,15 +48,19 @@ class BusBooking {
         });
 
         if (this.buses.length > 0) {
-            try {
-                this.userCoords = await getUserLocation();
-            } catch (err) {
-                console.error("Failed to get user location:", err);
-                Toast("Please allow location access to find buses heading towards your destination.", "Error");
-                setTimeout(() => {
-                    window.history.back();
-                }, 2000);
-                return;
+            if (Number.isFinite(this.urlUserLat) && Number.isFinite(this.urlUserLng)) {
+                this.userCoords = { latitude: this.urlUserLat, longitude: this.urlUserLng };
+            } else {
+                try {
+                    this.userCoords = await getUserLocation();
+                } catch (err) {
+                    console.error("Failed to get user location:", err);
+                    Toast("Please allow location access to find buses heading towards your destination.", "Error");
+                    setTimeout(() => {
+                        window.history.back();
+                    }, 2000);
+                    return;
+                }
             }
 
             this.busDatas = await this.fetchBusData();

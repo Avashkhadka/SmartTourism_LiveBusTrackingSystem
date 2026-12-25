@@ -1,4 +1,4 @@
-export function Card(location, isSaved = false) {
+export function Card(location, isSaved = false, userCoords = null) {
     let coverImage = [];
     try {
         coverImage = Array.isArray(location.images)
@@ -16,6 +16,10 @@ export function Card(location, isSaved = false) {
     const ratingHtml = totalReviews > 0
         ? `<span class="flex items-center gap-1 text-xs font-semibold text-black"><i class="fa-solid fa-star" style="color: #f59e0b;"></i> ${avgRating.toFixed(1)} <span class="color-gray font-normal">(${totalReviews})</span></span>`
         : `<span class="flex items-center gap-1 text-xs font-medium color-gray"><i class="fa-solid fa-star" style="color: #d1d5db;"></i> No reviews</span>`;
+
+    const userLocationQuery = userCoords && Number.isFinite(Number(userCoords.latitude)) && Number.isFinite(Number(userCoords.longitude))
+        ? `&user_lat=${encodeURIComponent(userCoords.latitude)}&user_lng=${encodeURIComponent(userCoords.longitude)}`
+        : "";
 
     return /*html*/ `<article class="w-full reveal card rounded-2xl overflow-hidden shadow-lg" data-location-id="${location.location_id}">
         <div class="relative">
@@ -76,7 +80,7 @@ export function Card(location, isSaved = false) {
                 </a>
 
                 <a class="border-gray text-white px-4 py-1 h-10 flex items-center text-sm rounded-full cursor-pointer no-underline font-medium active-category"
-                    href="view-location.php?location_id=${location.location_id}">
+                    href="view-location.php?location_id=${location.location_id}${userLocationQuery}">
                     Details
                 </a>
 

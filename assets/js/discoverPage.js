@@ -88,45 +88,44 @@ const fetchLocationData = async () => {
 
         try {
             const { latitude, longitude } = await getUserLocation();
+            updateUserLocationBadge(latitude, longitude);
             try {
 
+                const locationArr = locations
+                    .map((location) => ({
+                        ...location,
+                        distance: calculateDistance(
+                            latitude,
+                            longitude,
+                            Number(location.latitude),
+                            Number(location.longitude)
+                        ),
+                    }))
+                    .sort((a, b) => a.distance - b.distance);
+
                 if (isNewLocation) {
-
-                    const locationArr = locations
-                        .map((location) => ({
-                            ...location,
-                            distance: calculateDistance(
-                                latitude,
-                                longitude,
-                                Number(location.latitude),
-                                Number(location.longitude)
-                            ),
-                        }))
-                        .sort((a, b) => a.distance - b.distance);
-
-
-
                     localStorage.setItem(
                         "locationData",
                         JSON.stringify(locationArr)
                     );
-                    console.log("not that this")
                 }
 
                 const savedIds = await fetchSavedLocationIds();
 
-                const locationData = JSON.parse(localStorage.getItem("locationData"))
-                const locationArr = Array.isArray(locationData)
-                    ? locationData
-                    : locationData.location || [];
                 let html = "";
+                let visibleCount = 0;
 
                 locationArr.forEach((location) => {
                     if (location.distance >= 30) return;
+                    visibleCount += 1;
                     const isSaved = savedIds.has(String(location.location_id));
-                    html += Card(location, isSaved)
+                    html += Card(location, isSaved, { latitude, longitude });
                 });
 
+                const placesCountElem = document.getElementById("discover-places-count");
+                if (placesCountElem) {
+                    placesCountElem.textContent = `${visibleCount} ${visibleCount === 1 ? "Place" : "Places"}`;
+                }
 
                 discoverCardContainer.style.display = "grid";
                 discoverCardContainer.innerHTML = html;
@@ -238,5 +237,30 @@ const fetchSavedLocationIds = async () => {
     } catch (err) {
         console.error("Failed to fetch saved places:", err);
         return new Set();
+    }
+};
+
+const updateUserLocationBadge = async (latitude, longitude) => {
+    const locElem = document.getElementById("user-current-location");
+    if (!locElem) return;
+
+    const coordsText = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+    locElem.innerHTML = `<i class="fa-solid fa-location-crosshairs color-secondary"></i><span></span>`;
+    const textSpan = locElem.querySelector("span");
+    textSpan.textContent = `Your Location: ${coordsText}`;
+
+    try {
+        const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}`
+        );
+        if (!res.ok) return;
+        const geo = await res.json();
+        const addr = geo?.address || {};
+        const placeLabel = addr.suburb || addr.neighbourhood || addr.city || addr.town || addr.village || addr.county;
+        if (placeLabel) {
+            textSpan.textContent = `Your Location: ${placeLabel} (${coordsText})`;
+        }
+    } catch {
+        // Keep coordinate display if reverse geocoding fails
     }
 };

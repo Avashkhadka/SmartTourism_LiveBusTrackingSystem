@@ -45,22 +45,33 @@ export const HandleViewLocation = async () => {
             return;
         }
 
+        const urlUserLat = parseFloat(params.get("user_lat"));
+        const urlUserLng = parseFloat(params.get("user_lng"));
+        let userCoords = Number.isFinite(urlUserLat) && Number.isFinite(urlUserLng)
+            ? { latitude: urlUserLat, longitude: urlUserLng }
+            : null;
+
+        if (!userCoords) {
+            try {
+                userCoords = await getUserLocation();
+            } catch {
+                userCoords = null;
+            }
+        }
+
         let distanceKm = Number.isFinite(Number(cachedMatch?.distance))
             ? Number(cachedMatch.distance)
             : null;
 
-        if (distanceKm === null) {
-            try {
-                const { latitude, longitude } = await getUserLocation();
-                distanceKm = calculateDistance(
-                    latitude,
-                    longitude,
-                    Number(thisLocation.latitude),
-                    Number(thisLocation.longitude)
-                );
-            } catch {
-                distanceKm = 0;
-            }
+        if (userCoords) {
+            distanceKm = calculateDistance(
+                userCoords.latitude,
+                userCoords.longitude,
+                Number(thisLocation.latitude),
+                Number(thisLocation.longitude)
+            );
+        } else if (distanceKm === null) {
+            distanceKm = 0;
         }
 
         locationTitle.innerText = thisLocation.place_name;
@@ -106,6 +117,10 @@ export const HandleViewLocation = async () => {
             .filter(Boolean)
             .join("_");
 
+        const userLocationQuery = userCoords
+            ? `&user_lat=${encodeURIComponent(userCoords.latitude)}&user_lng=${encodeURIComponent(userCoords.longitude)}`
+            : "";
+
         bookNowAnchor.href =
             `${BASEURL}pages/user/book_seat.php` +
             `?location_id=${thisLocation.location_id}` +
@@ -114,7 +129,8 @@ export const HandleViewLocation = async () => {
             `&eta=${eta}` +
             `&est_fare=${estimatedFare}` +
             `&entry_fee=${entryFee}` +
-            `&how_to_reach=${how_to_reach}`;
+            `&how_to_reach=${how_to_reach}` +
+            userLocationQuery;
 
         const map = L.map("map").setView([thisLocation.latitude, thisLocation.longitude], 13);
 
@@ -123,8 +139,39 @@ export const HandleViewLocation = async () => {
             attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         }).addTo(map);
 
+        const coverImgHtml = images.length > 0
+            ? `<img src="${BASEURL}${escapeHtml(images[0])}" alt="${escapeHtml(thisLocation.place_name)}" style="width:140px;height:80px;object-fit:cover;border-radius:8px;margin-bottom:4px;">`
+            : "";
+
         const marker = L.marker([thisLocation.latitude, thisLocation.longitude]).addTo(map);
-        marker.bindPopup(thisLocation.place_name).openPopup();
+        marker.bindPopup(`
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+                ${coverImgHtml}
+                <strong>${escapeHtml(thisLocation.place_name)}</strong>
+            </div>
+        `).openPopup();
+
+        if (userCoords) {
+            const userIcon = L.divIcon({
+                className: "user-location-marker",
+                html: `<div class="user-location-dot"><i class="fa-regular fa-circle-dot fa-beat" style="color: #4285f4;"></i></div>`,
+                iconSize: [24, 24],
+                iconAnchor: [12, 12],
+            });
+
+            const userMarker = L.marker([userCoords.latitude, userCoords.longitude], {
+                icon: userIcon,
+            }).addTo(map);
+            userMarker.bindPopup("<strong>Your Current Location</strong>");
+
+            map.fitBounds(
+                L.latLngBounds([
+                    [Number(thisLocation.latitude), Number(thisLocation.longitude)],
+                    [userCoords.latitude, userCoords.longitude],
+                ]),
+                { padding: [45, 45] }
+            );
+        }
 
         const allLocations = cachedLocations.length > 0
             ? cachedLocations
@@ -145,7 +192,7 @@ export const HandleViewLocation = async () => {
             .slice(0, 3);
 
         near_this_place.innerHTML = nearThisLocationArray
-            .map((el) => Card(el))
+            .map((el) => Card(el, false, userCoords))
             .join("");
 
         initLocationReviews(thisLocation.location_id);

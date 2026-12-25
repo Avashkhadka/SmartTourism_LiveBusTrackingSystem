@@ -53,9 +53,16 @@
                 </select>
             </div>
             <div class="my-4">
-                <div class="flex w-full justify-between mb-4">
+                <div class="flex w-full justify-between items-center flex-wrap gap-2 mb-4">
 
-                    <span class="color-gray text-sm">12 Places</span>
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <span id="discover-places-count" class="color-gray text-sm">0 Places</span>
+                        <span id="user-current-location"
+                            class="text-xs font-medium px-3 py-1 rounded-full bg-white border-gray color-gray flex items-center gap-1">
+                            <i class="fa-solid fa-location-crosshairs color-secondary"></i>
+                            <span>Detecting location...</span>
+                        </span>
+                    </div>
                     <a class="border-gray py-2 bg-white px-4 text-sm rounded-full curser-pointer no-underline text-black font-medium"
                         href="live-map.php">Switch to map view</a>
 
